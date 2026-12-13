@@ -1,16 +1,19 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Tx } from '../db/db.module';
 import * as schema from '../db/schema';
 import {
   DEMO_EMAIL,
   DEMO_IDENTITY_SUB,
   DEMO_USER_ID,
 } from '../identity/demo-identity';
+import { isoWeekday } from '../scheduled-workouts/scheduled-workout-states';
 import { CURATED_SOURCE } from './food-staples';
 
 type Db = NodePgDatabase<typeof schema>;
 
 const PROGRAM_TITLE = 'Full body';
+const SECOND_PROGRAM_TITLE = 'Upper body';
 
 // wger ids, so the same rows are found in every environment's catalog.
 const PROGRAM = [
@@ -20,6 +23,7 @@ const PROGRAM = [
   { sourceId: '566', reps: 10, startKg: 30 }, // Shoulder Press, Barbell
   { sourceId: '984', reps: 12, startKg: 16 }, // Lunges
 ];
+const SECOND_PROGRAM = ['73', '1698', '566'];
 
 const FAVORITES = [
   'chicken-breast-raw',
@@ -46,11 +50,46 @@ const FAVORITES = [
 
 const HISTORY_DAYS = 42;
 const WORKOUT_DAYS = 21;
+// Days ago, modulo a week, that Full body is scheduled and trained on.
+const WORKOUT_WEEKDAYS_AGO = [1, 3, 5];
+const MISSED_DAYS_AGO = [15, 5];
+const SKIPS = [
+  { daysAgo: 12, reason: 'Down with a cold' },
+  { daysAgo: 3, reason: null },
+];
+const ONE_OFF_DAYS_AHEAD = 3;
 
 function isoDaysAgo(today: Date, days: number): string {
   const d = new Date(today);
   d.setUTCDate(d.getUTCDate() - days);
   return d.toISOString().slice(0, 10);
+}
+
+async function insertActiveProgram(
+  tx: Tx,
+  title: string,
+  exercises: { exerciseId: string; reps: number }[],
+): Promise<string> {
+  const [trainingProgram] = await tx
+    .insert(schema.trainingPrograms)
+    .values({ userId: DEMO_USER_ID, title })
+    .returning({ id: schema.trainingPrograms.id });
+  await tx.insert(schema.userActivePrograms).values({
+    userId: DEMO_USER_ID,
+    trainingProgramId: trainingProgram.id,
+  });
+  if (exercises.length > 0) {
+    await tx.insert(schema.programExercises).values(
+      exercises.map((e, orderIndex) => ({
+        trainingProgramId: trainingProgram.id,
+        exerciseId: e.exerciseId,
+        orderIndex,
+        targetSets: 3,
+        targetReps: e.reps,
+      })),
+    );
+  }
+  return trainingProgram.id;
 }
 
 // The users row keeps its id, so open demo sessions survive a reset. The
@@ -125,26 +164,30 @@ export async function resetDemoData(db: Db, today = new Date()) {
       );
     }
 
-    const [trainingProgram] = await tx
-      .insert(schema.trainingPrograms)
-      .values({ userId: DEMO_USER_ID, title: PROGRAM_TITLE })
-      .returning({ id: schema.trainingPrograms.id });
-    await tx.insert(schema.userActivePrograms).values({
-      userId: DEMO_USER_ID,
-      trainingProgramId: trainingProgram.id,
-    });
-    await tx.insert(schema.programExercises).values(
-      program.map((p, orderIndex) => ({
-        trainingProgramId: trainingProgram.id,
-        exerciseId: exerciseId.get(p.sourceId)!,
-        orderIndex,
-        targetSets: 3,
-        targetReps: p.reps,
-      })),
+    const targets = program.map((p) => ({
+      sourceId: p.sourceId,
+      exerciseId: exerciseId.get(p.sourceId)!,
+      reps: p.reps,
+    }));
+    const trainingProgramId = await insertActiveProgram(
+      tx,
+      PROGRAM_TITLE,
+      targets,
+    );
+    const secondProgramId = await insertActiveProgram(
+      tx,
+      SECOND_PROGRAM_TITLE,
+      targets.filter((t) => SECOND_PROGRAM.includes(t.sourceId)),
     );
 
     for (let daysAgo = WORKOUT_DAYS; daysAgo >= 1; daysAgo--) {
-      if (daysAgo % 7 !== 1 && daysAgo % 7 !== 3 && daysAgo % 7 !== 5) continue;
+      if (
+        !WORKOUT_WEEKDAYS_AGO.includes(daysAgo % 7) ||
+        MISSED_DAYS_AGO.includes(daysAgo) ||
+        SKIPS.some((skip) => skip.daysAgo === daysAgo)
+      ) {
+        continue;
+      }
       const date = isoDaysAgo(today, daysAgo);
       const dailyLog = dailyLogs.find((log) => log.date === date)!;
       const week = Math.floor((WORKOUT_DAYS - daysAgo) / 7);
@@ -152,7 +195,7 @@ export async function resetDemoData(db: Db, today = new Date()) {
         .insert(schema.workoutLogs)
         .values({
           dailyLogId: dailyLog.id,
-          trainingProgramId: trainingProgram.id,
+          trainingProgramId,
           title: PROGRAM_TITLE,
         })
         .returning({ id: schema.workoutLogs.id });
@@ -169,6 +212,36 @@ export async function resetDemoData(db: Db, today = new Date()) {
         ),
       );
     }
+
+    await tx.insert(schema.workoutSchedules).values([
+      {
+        userId: DEMO_USER_ID,
+        trainingProgramId,
+        weekdays: WORKOUT_WEEKDAYS_AGO.map((daysAgo) =>
+          isoWeekday(isoDaysAgo(today, daysAgo)),
+        ).sort((a, b) => a - b),
+        startDate: isoDaysAgo(today, WORKOUT_DAYS),
+      },
+      {
+        userId: DEMO_USER_ID,
+        trainingProgramId: secondProgramId,
+        weekdays: [isoWeekday(isoDaysAgo(today, 0))],
+        startDate: isoDaysAgo(today, 0),
+      },
+    ]);
+    await tx.insert(schema.oneOffScheduledWorkouts).values({
+      userId: DEMO_USER_ID,
+      trainingProgramId: secondProgramId,
+      date: isoDaysAgo(today, -ONE_OFF_DAYS_AHEAD),
+    });
+    await tx.insert(schema.scheduledWorkoutSkips).values(
+      SKIPS.map((skip) => ({
+        userId: DEMO_USER_ID,
+        trainingProgramId,
+        date: isoDaysAgo(today, skip.daysAgo),
+        reason: skip.reason,
+      })),
+    );
 
     const favorites = await tx
       .select({ id: schema.foodCalories.id })
