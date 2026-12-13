@@ -994,7 +994,19 @@
       "allScheduled": "Every active training program is already scheduled on this day.",
       "newProgram": "New training program",
       "offline": "You're offline. Scheduling works again once you're back online.",
-      "failed": "That did not work. Try again."
+      "failed": "That did not work. Try again.",
+      "repeat": "Repeat on weekdays",
+      "weekdays": "Weekdays",
+      "endDate": "End date (optional)",
+      "pickWeekday": "Pick at least one weekday.",
+      "repeats": "Repeats {weekdays}",
+      "repeatsUntil": "Repeats {weekdays} until {date}",
+      "editSchedule": "Edit schedule",
+      "editScheduleLabel": "Edit the schedule of {title}",
+      "editScheduleHint": "Changes apply from today on. Earlier days keep their record.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "deleteSchedule": "Delete schedule"
     }
   }
 }

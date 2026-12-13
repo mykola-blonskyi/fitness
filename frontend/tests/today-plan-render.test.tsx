@@ -17,7 +17,13 @@ function scheduled(
   title: string,
   state: ScheduledWorkout['state'],
 ): ScheduledWorkout {
-  return { trainingProgramId: id, title, state, oneOffId: `one-off-${id}` };
+  return {
+    trainingProgramId: id,
+    title,
+    state,
+    oneOffId: `one-off-${id}`,
+    schedule: null,
+  };
 }
 
 function renderPlan(scheduledWorkouts: ScheduledWorkout[]) {
@@ -32,10 +38,19 @@ function renderPlan(scheduledWorkouts: ScheduledWorkout[]) {
 }
 
 describe('TodayPlan', () => {
-  it('lists planned workouts with Start and leaves out completed and missed ones', async () => {
+  it('lists planned workouts, from a one-off or a Workout Schedule, with Start and leaves out completed and missed ones', async () => {
     renderPlan([
       scheduled('push', 'Push day', 'planned'),
-      scheduled('run', 'Easy run', 'planned'),
+      {
+        ...scheduled('run', 'Easy run', 'planned'),
+        oneOffId: null,
+        schedule: {
+          id: 'schedule-1',
+          weekdays: [7],
+          startDate: '2026-12-01',
+          endDate: null,
+        },
+      },
       scheduled('legs', 'Leg day', 'completed'),
       scheduled('pull', 'Pull day', 'missed'),
     ]);

@@ -11,6 +11,7 @@ import {
   index,
   boolean,
   integer,
+  smallint,
   jsonb,
 } from 'drizzle-orm/pg-core';
 import { eq } from 'drizzle-orm';
@@ -289,6 +290,27 @@ export const oneOffScheduledWorkouts = pgTable(
       .defaultNow(),
   },
   (table) => [unique().on(table.userId, table.trainingProgramId, table.date)],
+);
+
+export const workoutSchedules = pgTable(
+  'workout_schedules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trainingProgramId: uuid('training_program_id')
+      .notNull()
+      .references(() => trainingPrograms.id, { onDelete: 'cascade' }),
+    // ISO weekdays, 1 is Monday.
+    weekdays: smallint('weekdays').array().notNull(),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index().on(table.userId)],
 );
 
 // Real tables, not enums: Food Preference needs a stable row id to target

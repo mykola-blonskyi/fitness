@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, count, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../db/db.module';
 import * as schema from '../db/schema';
@@ -19,6 +19,17 @@ import {
 } from './scheduled-workout-states';
 
 const MAX_UPCOMING_ONE_OFFS = 100;
+const MAX_RUNNING_SCHEDULES = 50;
+
+const dayBefore = (date: string) =>
+  new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
+const sortedWeekdays = (weekdays: number[]) =>
+  [...new Set(weekdays)].sort((a, b) => a - b);
+
+interface ScheduleChange {
+  weekdays: number[];
+  endDate: string | null;
+}
 
 @Injectable()
 export class ScheduledWorkoutsService {
@@ -32,34 +43,67 @@ export class ScheduledWorkoutsService {
     dates: string[],
     workoutLogs: LoggedWorkout[],
   ): Promise<Record<string, ScheduledWorkout[]>> {
-    const oneOffs = await this.db
-      .select({
-        id: schema.oneOffScheduledWorkouts.id,
-        trainingProgramId: schema.oneOffScheduledWorkouts.trainingProgramId,
-        title: schema.trainingPrograms.title,
-        date: schema.oneOffScheduledWorkouts.date,
-      })
-      .from(schema.oneOffScheduledWorkouts)
-      .innerJoin(
-        schema.trainingPrograms,
-        eq(
-          schema.trainingPrograms.id,
-          schema.oneOffScheduledWorkouts.trainingProgramId,
-        ),
-      )
-      .where(
-        and(
-          eq(schema.oneOffScheduledWorkouts.userId, userId),
-          gte(schema.oneOffScheduledWorkouts.date, dates[0]),
-          lte(schema.oneOffScheduledWorkouts.date, dates[dates.length - 1]),
-        ),
-      )
-      .orderBy(asc(schema.oneOffScheduledWorkouts.createdAt));
+    const from = dates[0];
+    const to = dates[dates.length - 1];
+    const [oneOffs, schedules] = await Promise.all([
+      this.db
+        .select({
+          id: schema.oneOffScheduledWorkouts.id,
+          trainingProgramId: schema.oneOffScheduledWorkouts.trainingProgramId,
+          title: schema.trainingPrograms.title,
+          date: schema.oneOffScheduledWorkouts.date,
+        })
+        .from(schema.oneOffScheduledWorkouts)
+        .innerJoin(
+          schema.trainingPrograms,
+          eq(
+            schema.trainingPrograms.id,
+            schema.oneOffScheduledWorkouts.trainingProgramId,
+          ),
+        )
+        .where(
+          and(
+            eq(schema.oneOffScheduledWorkouts.userId, userId),
+            gte(schema.oneOffScheduledWorkouts.date, from),
+            lte(schema.oneOffScheduledWorkouts.date, to),
+          ),
+        )
+        .orderBy(asc(schema.oneOffScheduledWorkouts.createdAt)),
+      this.db
+        .select({
+          id: schema.workoutSchedules.id,
+          trainingProgramId: schema.workoutSchedules.trainingProgramId,
+          title: schema.trainingPrograms.title,
+          weekdays: schema.workoutSchedules.weekdays,
+          startDate: schema.workoutSchedules.startDate,
+          endDate: schema.workoutSchedules.endDate,
+        })
+        .from(schema.workoutSchedules)
+        .innerJoin(
+          schema.trainingPrograms,
+          eq(
+            schema.trainingPrograms.id,
+            schema.workoutSchedules.trainingProgramId,
+          ),
+        )
+        .where(
+          and(
+            eq(schema.workoutSchedules.userId, userId),
+            lte(schema.workoutSchedules.startDate, to),
+            or(
+              isNull(schema.workoutSchedules.endDate),
+              gte(schema.workoutSchedules.endDate, from),
+            ),
+          ),
+        )
+        .orderBy(asc(schema.workoutSchedules.createdAt)),
+    ]);
 
     return resolveScheduledWorkouts({
       dates,
       today: todayIso(),
       oneOffs,
+      schedules,
       workoutLogs,
     });
   }
@@ -122,10 +166,162 @@ export class ScheduledWorkoutsService {
       .where(eq(schema.oneOffScheduledWorkouts.id, id));
   }
 
+  async createSchedule(
+    userId: string,
+    {
+      trainingProgramId,
+      weekdays,
+      startDate,
+      endDate,
+    }: ScheduleChange & { trainingProgramId: string; startDate: string },
+  ): Promise<void> {
+    const today = todayIso();
+    if (startDate < today) {
+      throw new BadRequestException(
+        'A Workout Schedule cannot start on a past date',
+      );
+    }
+    if (endDate !== null && endDate < startDate) {
+      throw new BadRequestException(
+        'A Workout Schedule cannot end before it starts',
+      );
+    }
+    await this.trainingProgramsService.findActive(userId, trainingProgramId);
+
+    const [{ running }] = await this.db
+      .select({ running: count() })
+      .from(schema.workoutSchedules)
+      .where(
+        and(
+          eq(schema.workoutSchedules.userId, userId),
+          or(
+            isNull(schema.workoutSchedules.endDate),
+            gte(schema.workoutSchedules.endDate, today),
+          ),
+        ),
+      );
+    if (running >= MAX_RUNNING_SCHEDULES) {
+      throw new HttpException(
+        `At most ${MAX_RUNNING_SCHEDULES} Workout Schedules that have not ended`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    await this.db.insert(schema.workoutSchedules).values({
+      userId,
+      trainingProgramId,
+      weekdays: sortedWeekdays(weekdays),
+      startDate,
+      endDate,
+    });
+  }
+
+  // ADR-029: a started schedule is never rewritten in place.
+  async updateSchedule(
+    userId: string,
+    id: string,
+    { weekdays, endDate }: ScheduleChange,
+  ): Promise<void> {
+    const today = todayIso();
+    const schedule = await this.findSchedule(userId, id);
+    if (schedule.endDate !== null && schedule.endDate < today) {
+      throw new BadRequestException(
+        'A Workout Schedule that has ended cannot be changed',
+      );
+    }
+    if (endDate !== null && endDate < today) {
+      throw new BadRequestException(
+        'A Workout Schedule cannot end in the past',
+      );
+    }
+    if (endDate !== null && endDate < schedule.startDate) {
+      throw new BadRequestException(
+        'A Workout Schedule cannot end before it starts',
+      );
+    }
+
+    const days = sortedWeekdays(weekdays);
+    const sameWeekdays = days.join() === schedule.weekdays.join();
+    if (schedule.startDate >= today || sameWeekdays) {
+      await this.db
+        .update(schema.workoutSchedules)
+        .set({ weekdays: days, endDate })
+        .where(eq(schema.workoutSchedules.id, id));
+      return;
+    }
+    await this.db.transaction(async (tx) => {
+      const ended = await tx
+        .update(schema.workoutSchedules)
+        .set({ endDate: dayBefore(today) })
+        .where(
+          and(
+            eq(schema.workoutSchedules.id, id),
+            or(
+              isNull(schema.workoutSchedules.endDate),
+              gte(schema.workoutSchedules.endDate, today),
+            ),
+          ),
+        )
+        .returning({ id: schema.workoutSchedules.id });
+      // A concurrent change already split it.
+      if (ended.length === 0) return;
+      await tx.insert(schema.workoutSchedules).values({
+        userId,
+        trainingProgramId: schedule.trainingProgramId,
+        weekdays: days,
+        startDate: today,
+        endDate,
+      });
+    });
+  }
+
+  async removeSchedule(userId: string, id: string): Promise<void> {
+    const today = todayIso();
+    const schedule = await this.findSchedule(userId, id);
+    if (schedule.startDate >= today) {
+      await this.db
+        .delete(schema.workoutSchedules)
+        .where(eq(schema.workoutSchedules.id, id));
+    } else if (schedule.endDate === null || schedule.endDate >= today) {
+      await this.db
+        .update(schema.workoutSchedules)
+        .set({ endDate: dayBefore(today) })
+        .where(eq(schema.workoutSchedules.id, id));
+    }
+  }
+
+  private async findSchedule(userId: string, id: string) {
+    const [schedule] = await this.db
+      .select({
+        trainingProgramId: schema.workoutSchedules.trainingProgramId,
+        weekdays: schema.workoutSchedules.weekdays,
+        startDate: schema.workoutSchedules.startDate,
+        endDate: schema.workoutSchedules.endDate,
+      })
+      .from(schema.workoutSchedules)
+      .where(
+        and(
+          eq(schema.workoutSchedules.id, id),
+          eq(schema.workoutSchedules.userId, userId),
+        ),
+      );
+    if (!schedule) {
+      throw new NotFoundException('Workout Schedule not found');
+    }
+    return schedule;
+  }
+
   async exportRows(userId: string) {
-    return this.db
-      .select()
-      .from(schema.oneOffScheduledWorkouts)
-      .where(eq(schema.oneOffScheduledWorkouts.userId, userId));
+    const [oneOffScheduledWorkouts, workoutSchedules] = await Promise.all([
+      this.db
+        .select()
+        .from(schema.oneOffScheduledWorkouts)
+        .where(eq(schema.oneOffScheduledWorkouts.userId, userId)),
+      this.db
+        .select()
+        .from(schema.workoutSchedules)
+        .where(eq(schema.workoutSchedules.userId, userId)),
+    ]);
+    return { oneOffScheduledWorkouts, workoutSchedules };
   }
 }

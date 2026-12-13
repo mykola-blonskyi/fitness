@@ -32,9 +32,19 @@ export function parseCalendarParams(
   };
 }
 
+export function isoWeekday(date: string): number {
+  return ((new Date(date).getUTCDay() + 6) % 7) + 1;
+}
+
+export function weekdaysFrom(firstDay: number): number[] {
+  return Array.from(
+    { length: 7 },
+    (_, offset) => ((firstDay + offset - 1) % 7) + 1,
+  );
+}
+
 function weekStartIndex(date: string, firstDay: number): number {
-  const isoWeekday = ((new Date(date).getUTCDay() + 6) % 7) + 1;
-  return dayIndex(date) - ((isoWeekday - firstDay + 7) % 7);
+  return dayIndex(date) - ((isoWeekday(date) - firstDay + 7) % 7);
 }
 
 function firstOfMonth(date: string, monthOffset: number): string {

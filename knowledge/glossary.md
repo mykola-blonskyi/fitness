@@ -28,7 +28,7 @@ A record of a completed training session (`workout_logs` + `workout_sets`), opti
 
 ### Scheduled Workout
 
-A Training Program planned for one date. Its identity is (user, Training Program, date), so the same program on the same day is one Scheduled Workout. For now every Scheduled Workout is a **one-off** (`one_off_scheduled_workouts`), created on today or a later day. A one-off dated today or later can be removed, a past one cannot.
+A Training Program planned for one date. Its identity is (user, Training Program, date), so the same program on the same day is one Scheduled Workout. It comes from a **one-off** (`one_off_scheduled_workouts`), from a **Workout Schedule**, or from both when they land the same program on the same day. A one-off is created on today or a later day; one dated today or later can be removed, a past one cannot.
 
 A Scheduled Workout has a state that is derived on every read and never stored:
 
@@ -37,6 +37,10 @@ A Scheduled Workout has a state that is derived on every read and never stored:
 - **missed**: not completed, and the date is in the past.
 
 "Today" is the server's UTC date, the same one the rest of the app uses. No link is stored between a Scheduled Workout and the Workout Log that completes it.
+
+### Workout Schedule
+
+A rule that repeats a Training Program on chosen ISO weekdays from a start date until an optional end date, both inclusive (`workout_schedules`). Its Scheduled Workouts are computed on read and never stored (ADR-029). It starts on today or a later day.
 
 ### Diet
 
@@ -106,6 +110,7 @@ Gym and diet terms that a general-purpose translator gets wrong in this domain �
 | Training program | тренувальна програма | тренировочная программа | programa de entrenamiento |
 | Workout | тренування | тренировка | entrenamiento |
 | Scheduled Workout | заплановане тренування | запланированная тренировка | entrenamiento programado |
+| Workout Schedule | розклад тренувань | расписание тренировок | horario de entrenamiento |
 | Planned / Completed / Missed (Scheduled Workout state) | заплановано / виконано / пропущено | запланирована / выполнена / пропущена | programado / completado / no realizado |
 | Food Item | продукт | продукт | alimento |
 | Progress photo | фото прогресу | фото прогресса | foto de progreso |

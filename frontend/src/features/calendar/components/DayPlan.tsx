@@ -2,15 +2,28 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
-import type { CalendarDay, ScheduledWorkout } from '@shared/types/calendar';
+import { useFormatter, useTranslations } from 'next-intl';
+import type {
+  CalendarDay,
+  ScheduledWorkout,
+  WorkoutSchedule,
+} from '@shared/types/calendar';
 import { useOnlineStatus } from '@shared/offline/useOnlineStatus';
 import { startScheduledWorkout } from '@features/calendar/start-scheduled-workout';
 import {
+  createWorkoutSchedule,
+  deleteWorkoutSchedule,
   removeScheduledWorkout,
   scheduleWorkout,
+  updateWorkoutSchedule,
 } from '@features/calendar/actions';
+import { isoWeekday } from '@features/calendar/calendar-grid';
 import { CalendarMark } from '@features/calendar/components/CalendarMark';
+import {
+  WorkoutScheduleFields,
+  readScheduleFields,
+  useWeekdayNames,
+} from '@features/calendar/components/WorkoutScheduleFields';
 
 export interface ActiveProgram {
   id: string;
@@ -29,10 +42,14 @@ export function DayPlan({
   activePrograms: ActiveProgram[];
 }) {
   const t = useTranslations('Calendar.plan');
+  const format = useFormatter();
+  const weekdayNames = useWeekdayNames(locale);
   const isOnline = useOnlineStatus();
   const selectId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
 
   const isPast = day.date < today;
   const disabled = pending || !isOnline;
@@ -61,12 +78,62 @@ export function DayPlan({
     );
   }
 
+  function repeatSummary(schedule: WorkoutSchedule) {
+    const weekdays = format.list(
+      weekdayNames
+        .filter(({ weekday }) => schedule.weekdays.includes(weekday))
+        .map(({ short }) => short),
+    );
+    return schedule.endDate === null
+      ? t('repeats', { weekdays })
+      : t('repeatsUntil', {
+          weekdays,
+          date: format.dateTime(new Date(schedule.endDate + 'T00:00:00Z'), {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          }),
+        });
+  }
+
   function onSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const programId = String(
+    const trainingProgramId = String(
       new FormData(event.currentTarget).get('trainingProgramId'),
     );
-    void run(() => scheduleWorkout(day.date, programId));
+    if (!repeat) {
+      void run(() => scheduleWorkout(day.date, trainingProgramId));
+      return;
+    }
+    const fields = readScheduleFields(event.currentTarget);
+    if (fields.weekdays.length === 0) {
+      setError(t('pickWeekday'));
+      return;
+    }
+    void run(async () => {
+      await createWorkoutSchedule({
+        trainingProgramId,
+        startDate: day.date,
+        ...fields,
+      });
+      setRepeat(false);
+    });
+  }
+
+  function onEditSchedule(
+    event: FormEvent<HTMLFormElement>,
+    schedule: WorkoutSchedule,
+  ) {
+    event.preventDefault();
+    const fields = readScheduleFields(event.currentTarget);
+    if (fields.weekdays.length === 0) {
+      setError(t('pickWeekday'));
+      return;
+    }
+    void run(async () => {
+      await updateWorkoutSchedule(schedule.id, fields);
+      setEditing(null);
+    });
   }
 
   return (
@@ -75,45 +142,96 @@ export function DayPlan({
         <section className="flex flex-col gap-1">
           <h3 className="kicker px-3">{t('heading')}</h3>
           <ul>
-            {day.scheduledWorkouts.map((scheduled) => (
-              <li
-                key={scheduled.oneOffId}
-                className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1"
-              >
-                <CalendarMark kind={scheduled.state} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {scheduled.title}
-                  </span>
-                  <span className="block text-xs text-muted">
-                    {t(`states.${scheduled.state}`)}
-                  </span>
-                </span>
-                {scheduled.state === 'planned' && day.date === today && (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => start(scheduled)}
-                    className="btn-primary btn-sm"
-                  >
-                    {t('start')}
-                  </button>
-                )}
-                {scheduled.state === 'planned' && !isPast && (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() =>
-                      void run(() => removeScheduledWorkout(scheduled.oneOffId))
-                    }
-                    aria-label={t('removeLabel', { title: scheduled.title })}
-                    className="btn-ghost btn-sm"
-                  >
-                    {t('remove')}
-                  </button>
-                )}
-              </li>
-            ))}
+            {day.scheduledWorkouts.map((scheduled) => {
+              const removableId =
+                scheduled.state === 'planned' &&
+                !isPast &&
+                scheduled.schedule === null
+                  ? scheduled.oneOffId
+                  : null;
+              return (
+                <li
+                  key={scheduled.trainingProgramId}
+                  className="flex flex-col gap-2 px-3 py-1"
+                >
+                  <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
+                    <CalendarMark kind={scheduled.state} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {scheduled.title}
+                      </span>
+                      <span className="block text-xs text-muted">
+                        {t(`states.${scheduled.state}`)}
+                        {scheduled.schedule &&
+                          ` · ${repeatSummary(scheduled.schedule)}`}
+                      </span>
+                    </span>
+                    {scheduled.state === 'planned' && day.date === today && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => start(scheduled)}
+                        className="btn-primary btn-sm"
+                      >
+                        {t('start')}
+                      </button>
+                    )}
+                    {removableId !== null && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() =>
+                          void run(() => removeScheduledWorkout(removableId))
+                        }
+                        aria-label={t('removeLabel', {
+                          title: scheduled.title,
+                        })}
+                        className="btn-ghost btn-sm"
+                      >
+                        {t('remove')}
+                      </button>
+                    )}
+                    {scheduled.schedule && !isPast && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditing(
+                            editing === scheduled.trainingProgramId
+                              ? null
+                              : scheduled.trainingProgramId,
+                          )
+                        }
+                        aria-expanded={editing === scheduled.trainingProgramId}
+                        aria-label={t('editScheduleLabel', {
+                          title: scheduled.title,
+                        })}
+                        className="btn-ghost btn-sm"
+                      >
+                        {t('editSchedule')}
+                      </button>
+                    )}
+                  </div>
+                  {scheduled.schedule &&
+                    editing === scheduled.trainingProgramId && (
+                      <EditScheduleForm
+                        schedule={scheduled.schedule}
+                        title={scheduled.title}
+                        today={today}
+                        locale={locale}
+                        disabled={disabled}
+                        onSubmit={onEditSchedule}
+                        onDelete={(schedule) =>
+                          void run(async () => {
+                            await deleteWorkoutSchedule(schedule.id);
+                            setEditing(null);
+                          })
+                        }
+                        onCancel={() => setEditing(null)}
+                      />
+                    )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -121,16 +239,16 @@ export function DayPlan({
       {!isPast && (
         <section className="flex flex-col gap-2 border-t border-line-soft px-3 pt-3">
           {unscheduled.length > 0 ? (
-            <form onSubmit={onSchedule} className="flex flex-col gap-1">
-              <label htmlFor={selectId} className="label">
-                {t('scheduleLabel')}
-              </label>
-              <div className="flex gap-2">
+            <form onSubmit={onSchedule} className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <label htmlFor={selectId} className="label">
+                  {t('scheduleLabel')}
+                </label>
                 <select
                   id={selectId}
                   name="trainingProgramId"
                   disabled={disabled}
-                  className="input min-w-0 flex-1"
+                  className="input"
                 >
                   {unscheduled.map((program) => (
                     <option key={program.id} value={program.id}>
@@ -138,14 +256,33 @@ export function DayPlan({
                     </option>
                   ))}
                 </select>
-                <button
-                  type="submit"
-                  disabled={disabled}
-                  className="btn-primary"
-                >
-                  {t('schedule')}
-                </button>
               </div>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-ctl border border-line px-3 py-2 text-sm font-semibold">
+                {t('repeat')}
+                <input
+                  type="checkbox"
+                  checked={repeat}
+                  onChange={(event) => setRepeat(event.target.checked)}
+                  disabled={disabled}
+                  className="size-5 accent-[color:var(--accent-strong)]"
+                />
+              </label>
+              {repeat && (
+                <WorkoutScheduleFields
+                  locale={locale}
+                  weekdays={[isoWeekday(day.date)]}
+                  endDate={null}
+                  minEndDate={day.date}
+                  disabled={disabled}
+                />
+              )}
+              <button
+                type="submit"
+                disabled={disabled}
+                className="btn-primary self-start"
+              >
+                {t('schedule')}
+              </button>
             </form>
           ) : (
             <p className="text-sm text-muted">
@@ -174,5 +311,67 @@ export function DayPlan({
         </p>
       )}
     </>
+  );
+}
+
+function EditScheduleForm({
+  schedule,
+  title,
+  today,
+  locale,
+  disabled,
+  onSubmit,
+  onDelete,
+  onCancel,
+}: {
+  schedule: WorkoutSchedule;
+  title: string;
+  today: string;
+  locale: string;
+  disabled: boolean;
+  onSubmit: (
+    event: FormEvent<HTMLFormElement>,
+    schedule: WorkoutSchedule,
+  ) => void;
+  onDelete: (schedule: WorkoutSchedule) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations('Calendar.plan');
+
+  return (
+    <form
+      onSubmit={(event) => onSubmit(event, schedule)}
+      aria-label={t('editScheduleLabel', { title })}
+      className="flex flex-col gap-3 rounded-ctl border border-line-soft bg-surface-2 p-3"
+    >
+      <WorkoutScheduleFields
+        locale={locale}
+        weekdays={schedule.weekdays}
+        endDate={schedule.endDate}
+        minEndDate={schedule.startDate > today ? schedule.startDate : today}
+        disabled={disabled}
+      />
+      <p className="text-xs text-muted">{t('editScheduleHint')}</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={disabled}
+          className="btn-primary btn-sm"
+        >
+          {t('save')}
+        </button>
+        <button type="button" onClick={onCancel} className="btn-ghost btn-sm">
+          {t('cancel')}
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onDelete(schedule)}
+          className="btn-ghost btn-sm ml-auto text-warn"
+        >
+          {t('deleteSchedule')}
+        </button>
+      </div>
+    </form>
   );
 }

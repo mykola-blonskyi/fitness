@@ -33,3 +33,50 @@ export async function removeScheduledWorkout(id: string): Promise<void> {
     },
   );
 }
+
+export async function createWorkoutSchedule(schedule: {
+  trainingProgramId: string;
+  weekdays: number[];
+  startDate: string;
+  endDate: string | null;
+}): Promise<void> {
+  return Sentry.withServerActionInstrumentation(
+    'createWorkoutSchedule',
+    {},
+    async () => {
+      await apiFetch<void>('/workout-schedules', {
+        method: 'POST',
+        body: JSON.stringify(schedule),
+      });
+      revalidatePath(CALENDAR_PAGE, 'page');
+    },
+  );
+}
+
+export async function updateWorkoutSchedule(
+  id: string,
+  change: { weekdays: number[]; endDate: string | null },
+): Promise<void> {
+  return Sentry.withServerActionInstrumentation(
+    'updateWorkoutSchedule',
+    {},
+    async () => {
+      await apiFetch<void>(`/workout-schedules/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(change),
+      });
+      revalidatePath(CALENDAR_PAGE, 'page');
+    },
+  );
+}
+
+export async function deleteWorkoutSchedule(id: string): Promise<void> {
+  return Sentry.withServerActionInstrumentation(
+    'deleteWorkoutSchedule',
+    {},
+    async () => {
+      await apiFetch<void>(`/workout-schedules/${id}`, { method: 'DELETE' });
+      revalidatePath(CALENDAR_PAGE, 'page');
+    },
+  );
+}

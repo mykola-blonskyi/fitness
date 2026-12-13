@@ -213,6 +213,25 @@ Relationships:
 
 ---
 
+### Workout Schedule
+
+Responsibilities:
+
+Repeats a Training Program on chosen weekdays. Its Scheduled Workouts are computed on read from the rule (ADR-029); a one-off and a schedule on the same program and date are one Scheduled Workout.
+
+Fields:
+
+- weekdays (ISO 1 to 7, at least one)
+- start_date
+- end_date (nullable; none means it runs until ended)
+
+Relationships:
+
+- many_to_one User
+- many_to_one Training Program
+
+---
+
 ### Workout Set
 
 Responsibilities:

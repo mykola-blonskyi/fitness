@@ -459,3 +459,17 @@ Status: Accepted
 **The app serves every market, so EU health-data rules apply.** Onboarding takes explicit consent to health-data processing and confirms an age of at least 16. Account deletion is immediate and irreversible, and covers every user-owned row and stored object. Users can export their data. The login account is shared across projects and is not deleted by fitness.
 
 Full rationale/alternatives: `~/Documents/obsidian-notes/projects_history/fitness/docs/decisions.md`.
+
+---
+
+## ADR-029: Workout Schedule occurrences are computed on read, and a started schedule is never rewritten
+
+Date: 2026-12-13
+
+Status: Accepted
+
+A Workout Schedule is stored as one rule row: Training Program, weekdays, start date, optional end date. Its Scheduled Workouts are computed from that row on every calendar read by the same pure function that derives their states. No occurrence rows are written and no background job runs.
+
+Because past occurrences exist only as the rule that produces them, a schedule whose start date has passed is never rewritten in place. New weekdays end the row the day before today and continue in a new row from today, and deleting it sets its end date to the day before today. Only the end date of a started schedule changes in place, and never to a past date. A schedule that has not started yet is updated in place or deleted outright.
+
+Full rationale/alternatives: `~/Documents/obsidian-notes/projects_history/fitness/docs/decisions.md`.
