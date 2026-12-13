@@ -581,6 +581,13 @@
   },
   "Home": {
     "title": "Home",
+    "todayPlan": {
+      "label": "Today's workouts",
+      "start": "Start",
+      "startLabel": "Start {title}",
+      "offline": "You're offline. Start works again once you're back online.",
+      "failed": "That did not work. Try again."
+    },
     "weight": {
       "label": "Weight",
       "value": "{weight} {unit}",

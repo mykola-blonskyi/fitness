@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { CalendarDay, ScheduledWorkout } from '@shared/types/calendar';
 import { useOnlineStatus } from '@shared/offline/useOnlineStatus';
-import { startWorkoutLog } from '@features/workout-logs/actions';
+import { startScheduledWorkout } from '@features/calendar/start-scheduled-workout';
 import {
   removeScheduledWorkout,
   scheduleWorkout,
@@ -55,15 +55,10 @@ export function DayPlan({
     }
   }
 
-  // A successful start redirects to the new Workout Log; only a failure
-  // returns.
   function start(scheduled: ScheduledWorkout) {
-    void run(async () => {
-      const result = await startWorkoutLog(locale, day.date, {
-        trainingProgramId: scheduled.trainingProgramId,
-      });
-      if (result) throw new Error(result.error);
-    });
+    void run(() =>
+      startScheduledWorkout(locale, day.date, scheduled.trainingProgramId),
+    );
   }
 
   function onSchedule(event: FormEvent<HTMLFormElement>) {

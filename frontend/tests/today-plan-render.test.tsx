@@ -1,0 +1,64 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { renderWithIntl } from './setup/render-with-intl';
+import { TodayPlan } from '@features/calendar/components/TodayPlan';
+import { startWorkoutLog } from '@features/workout-logs/actions';
+import type { ScheduledWorkout } from '@shared/types/calendar';
+
+vi.mock('@features/workout-logs/actions', () => ({
+  startWorkoutLog: vi.fn(),
+}));
+
+const today = '2026-12-13';
+
+function scheduled(
+  id: string,
+  title: string,
+  state: ScheduledWorkout['state'],
+): ScheduledWorkout {
+  return { trainingProgramId: id, title, state, oneOffId: `one-off-${id}` };
+}
+
+function renderPlan(scheduledWorkouts: ScheduledWorkout[]) {
+  return renderWithIntl(
+    <TodayPlan
+      scheduledWorkouts={scheduledWorkouts}
+      today={today}
+      locale="en"
+      className=""
+    />,
+  );
+}
+
+describe('TodayPlan', () => {
+  it('lists planned workouts with Start and leaves out completed and missed ones', async () => {
+    renderPlan([
+      scheduled('push', 'Push day', 'planned'),
+      scheduled('run', 'Easy run', 'planned'),
+      scheduled('legs', 'Leg day', 'completed'),
+      scheduled('pull', 'Pull day', 'missed'),
+    ]);
+
+    expect(screen.getByText("Today's workouts")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Start', 'Start']);
+    expect(screen.queryByText('Leg day')).toBeNull();
+    expect(screen.queryByText('Pull day')).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start Easy run' }),
+    );
+    expect(startWorkoutLog).toHaveBeenCalledWith('en', today, {
+      trainingProgramId: 'run',
+    });
+  });
+
+  it('renders nothing when nothing is planned', () => {
+    const { container } = renderPlan([
+      scheduled('legs', 'Leg day', 'completed'),
+    ]);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
