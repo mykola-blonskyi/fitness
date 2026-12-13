@@ -965,7 +965,8 @@
       "photoSession": "Фотосесія",
       "planned": "Заплановано",
       "completed": "Виконано",
-      "missed": "Пропущено"
+      "skipped": "Пропущено",
+      "missed": "Не виконано"
     },
     "summary": {
       "day": "{date}: {summary}",
@@ -973,7 +974,7 @@
       "weighIn": "зважування",
       "photoSessions": "{count, plural, one {# фотосесія} few {# фотосесії} other {# фотосесій}}",
       "empty": "нічого не записано",
-      "scheduledWorkout": "{title}: {state, select, planned {заплановано} completed {виконано} other {пропущено}}"
+      "scheduledWorkout": "{title}: {state, select, planned {заплановано} completed {виконано} skipped {пропущено} other {не виконано}}"
     },
     "panel": {
       "close": "Закрити",
@@ -989,17 +990,25 @@
       "states": {
         "planned": "Заплановано",
         "completed": "Виконано",
-        "missed": "Пропущено"
+        "skipped": "Пропущено",
+        "missed": "Не виконано"
       },
       "start": "Почати",
       "remove": "Прибрати",
       "removeLabel": "Прибрати {title}",
+      "skip": "Пропустити",
+      "skipLabel": "Пропустити «{title}»",
+      "editSkip": "Змінити пропуск",
+      "editSkipLabel": "Змінити пропуск «{title}»",
+      "reason": "Причина (необов’язково)",
+      "skipReason": "Причина: {reason}",
+      "removeSkip": "Скасувати пропуск",
       "scheduleLabel": "Запланувати тренування",
       "schedule": "Запланувати",
       "noActivePrograms": "У вас немає активних тренувальних програм.",
       "allScheduled": "Усі активні тренувальні програми вже заплановані на цей день.",
       "newProgram": "Нова тренувальна програма",
-      "offline": "Ви офлайн. Планування знову запрацює, щойно зʼявиться звʼязок.",
+      "offline": "Ви офлайн. Планування і пропуски знову запрацюють, щойно зʼявиться звʼязок.",
       "failed": "Не вдалося. Спробуйте ще раз.",
       "repeat": "Повторювати по днях тижня",
       "weekdays": "Дні тижня",

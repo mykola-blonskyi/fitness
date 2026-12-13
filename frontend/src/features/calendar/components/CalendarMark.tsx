@@ -5,11 +5,18 @@ import {
   CheckIcon,
   CloseIcon,
   ScaleIcon,
+  SkipIcon,
   TrainingIcon,
 } from '@shared/ui/icons';
 
 export type MarkKind =
-  'workout' | 'weighIn' | 'photoSession' | 'planned' | 'completed' | 'missed';
+  | 'workout'
+  | 'weighIn'
+  | 'photoSession'
+  | 'planned'
+  | 'completed'
+  | 'skipped'
+  | 'missed';
 
 const MARKS = {
   workout: {
@@ -34,6 +41,10 @@ const MARKS = {
   completed: {
     Icon: CheckIcon,
     className: 'rounded-full border-ok bg-ok-soft',
+  },
+  skipped: {
+    Icon: SkipIcon,
+    className: 'rounded-full border-muted bg-track',
   },
   missed: {
     Icon: CloseIcon,

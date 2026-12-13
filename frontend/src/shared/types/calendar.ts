@@ -1,5 +1,6 @@
 // Mirrors backend/src/calendar/calendar.service.ts's CalendarDay.
-export type ScheduledWorkoutState = 'planned' | 'completed' | 'missed';
+export type ScheduledWorkoutState =
+  'planned' | 'completed' | 'skipped' | 'missed';
 
 export interface WorkoutSchedule {
   id: string;
@@ -13,6 +14,7 @@ export interface ScheduledWorkout {
   trainingProgramId: string;
   title: string;
   state: ScheduledWorkoutState;
+  skipReason: string | null;
   oneOffId: string | null;
   schedule: WorkoutSchedule | null;
 }

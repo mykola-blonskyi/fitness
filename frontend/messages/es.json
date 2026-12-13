@@ -965,6 +965,7 @@
       "photoSession": "Sesión de fotos",
       "planned": "Programado",
       "completed": "Completado",
+      "skipped": "Omitido",
       "missed": "No realizado"
     },
     "summary": {
@@ -973,7 +974,7 @@
       "weighIn": "pesaje",
       "photoSessions": "{count, plural, one {# sesión de fotos} other {# sesiones de fotos}}",
       "empty": "nada registrado",
-      "scheduledWorkout": "{title}: {state, select, planned {programado} completed {completado} other {no realizado}}"
+      "scheduledWorkout": "{title}: {state, select, planned {programado} completed {completado} skipped {omitido} other {no realizado}}"
     },
     "panel": {
       "close": "Cerrar",
@@ -989,17 +990,25 @@
       "states": {
         "planned": "Programado",
         "completed": "Completado",
+        "skipped": "Omitido",
         "missed": "No realizado"
       },
       "start": "Empezar",
       "remove": "Quitar",
       "removeLabel": "Quitar {title}",
+      "skip": "Omitir",
+      "skipLabel": "Omitir {title}",
+      "editSkip": "Editar omisión",
+      "editSkipLabel": "Editar la omisión de {title}",
+      "reason": "Motivo (opcional)",
+      "skipReason": "Motivo: {reason}",
+      "removeSkip": "Quitar omisión",
       "scheduleLabel": "Programar un entrenamiento",
       "schedule": "Programar",
       "noActivePrograms": "No tienes programas de entrenamiento activos.",
       "allScheduled": "Todos tus programas de entrenamiento activos ya están programados este día.",
       "newProgram": "Nuevo programa de entrenamiento",
-      "offline": "Estás sin conexión. Podrás programar de nuevo cuando vuelvas a estar en línea.",
+      "offline": "Estás sin conexión. Podrás programar y omitir de nuevo cuando vuelvas a estar en línea.",
       "failed": "No se pudo. Inténtalo de nuevo.",
       "repeat": "Repetir en días de la semana",
       "weekdays": "Días de la semana",

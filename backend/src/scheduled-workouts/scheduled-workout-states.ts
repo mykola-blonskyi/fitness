@@ -1,4 +1,5 @@
-export type ScheduledWorkoutState = 'planned' | 'completed' | 'missed';
+export type ScheduledWorkoutState =
+  'planned' | 'completed' | 'skipped' | 'missed';
 
 export interface WorkoutScheduleSummary {
   id: string;
@@ -11,6 +12,7 @@ export interface ScheduledWorkout {
   trainingProgramId: string;
   title: string;
   state: ScheduledWorkoutState;
+  skipReason: string | null;
   oneOffId: string | null;
   schedule: WorkoutScheduleSummary | null;
 }
@@ -27,6 +29,12 @@ export interface ScheduleRow extends WorkoutScheduleSummary {
   title: string;
 }
 
+export interface SkipRow {
+  trainingProgramId: string;
+  date: string;
+  reason: string | null;
+}
+
 export interface LoggedWorkout {
   trainingProgramId: string | null;
   date: string;
@@ -41,16 +49,21 @@ export function resolveScheduledWorkouts({
   today,
   oneOffs,
   schedules,
+  skips,
   workoutLogs,
 }: {
   dates: string[];
   today: string;
   oneOffs: OneOffRow[];
   schedules: ScheduleRow[];
+  skips: SkipRow[];
   workoutLogs: LoggedWorkout[];
 }): Record<string, ScheduledWorkout[]> {
   const logged = new Set(
     workoutLogs.map((log) => `${log.trainingProgramId}|${log.date}`),
+  );
+  const skipped = new Map(
+    skips.map((skip) => [`${skip.trainingProgramId}|${skip.date}`, skip]),
   );
 
   return Object.fromEntries(
@@ -59,14 +72,19 @@ export function resolveScheduledWorkouts({
       const on = ({ trainingProgramId, title }: OneOffRow | ScheduleRow) => {
         let scheduled = byProgram.get(trainingProgramId);
         if (!scheduled) {
+          const key = `${trainingProgramId}|${date}`;
+          const skip = logged.has(key) ? undefined : skipped.get(key);
           scheduled = {
             trainingProgramId,
             title,
-            state: logged.has(`${trainingProgramId}|${date}`)
+            state: logged.has(key)
               ? 'completed'
-              : date >= today
-                ? 'planned'
-                : 'missed',
+              : skip
+                ? 'skipped'
+                : date >= today
+                  ? 'planned'
+                  : 'missed',
+            skipReason: skip?.reason ?? null,
             oneOffId: null,
             schedule: null,
           };

@@ -18,6 +18,7 @@ function statesOn(
     today,
     oneOffs,
     schedules: [],
+    skips: [],
     workoutLogs,
   })[date].map(({ title, state }) => ({ title, state }));
 }
@@ -100,6 +101,7 @@ describe('resolveScheduledWorkouts', () => {
       today,
       oneOffs: [oneOff(push, today)],
       schedules: [],
+      skips: [],
       workoutLogs: [],
     });
     expect(days).toEqual({
@@ -109,6 +111,7 @@ describe('resolveScheduledWorkouts', () => {
           trainingProgramId: 'push',
           title: 'Push day',
           state: 'planned',
+          skipReason: null,
           oneOffId: `push-${today}`,
           schedule: null,
         },
@@ -138,6 +141,7 @@ describe('resolveScheduledWorkouts with Workout Schedules', () => {
       today,
       oneOffs,
       schedules,
+      skips: [],
       workoutLogs: [],
     });
     return dates.filter((date) => days[date].length > 0);
@@ -182,6 +186,7 @@ describe('resolveScheduledWorkouts with Workout Schedules', () => {
       schedules: [
         { ...monWed, startDate: '2026-11-30', endDate: '2026-12-12' },
       ],
+      skips: [],
       workoutLogs: [{ trainingProgramId: 'push', date: '2026-12-07' }],
     });
     expect(
@@ -204,6 +209,7 @@ describe('resolveScheduledWorkouts with Workout Schedules', () => {
       today,
       oneOffs: [oneOff(push, '2026-12-28')],
       schedules: [monWed],
+      skips: [],
       workoutLogs: [],
     });
     expect(days['2026-12-28']).toEqual([
@@ -211,6 +217,7 @@ describe('resolveScheduledWorkouts with Workout Schedules', () => {
         trainingProgramId: 'push',
         title: 'Push day',
         state: 'planned',
+        skipReason: null,
         oneOffId: 'push-2026-12-28',
         schedule: {
           id: 'mon-wed',
@@ -228,6 +235,7 @@ describe('resolveScheduledWorkouts with Workout Schedules', () => {
       today,
       oneOffs: [],
       schedules: [monWed, { ...monWed, id: 'run-mon', ...run, weekdays: [1] }],
+      skips: [],
       workoutLogs: [{ trainingProgramId: 'run', date: '2026-12-28' }],
     });
     expect(
@@ -251,5 +259,96 @@ describe('resolveScheduledWorkouts with Workout Schedules', () => {
         scheduleId: 'run-mon',
       },
     ]);
+  });
+});
+
+describe('resolveScheduledWorkouts with skips', () => {
+  const skip = (date: string, reason: string | null = null) => ({
+    trainingProgramId: 'push',
+    date,
+    reason,
+  });
+
+  function skipStatesOn(
+    date: string,
+    skips: ReturnType<typeof skip>[],
+    workoutLogs: { trainingProgramId: string; date: string }[] = [],
+  ) {
+    return resolveScheduledWorkouts({
+      dates: [date],
+      today,
+      oneOffs: [oneOff(push, date)],
+      schedules: [],
+      skips,
+      workoutLogs,
+    })[date].map(({ state, skipReason }) => ({ state, skipReason }));
+  }
+
+  it('is skipped on a future day, carrying its reason', () => {
+    expect(
+      skipStatesOn('2026-12-20', [skip('2026-12-20', 'Travelling')]),
+    ).toEqual([{ state: 'skipped', skipReason: 'Travelling' }]);
+  });
+
+  it('is skipped instead of missed on a past day, with no reason when none was given', () => {
+    expect(skipStatesOn('2026-12-12', [skip('2026-12-12')])).toEqual([
+      { state: 'skipped', skipReason: null },
+    ]);
+  });
+
+  it('is completed when a Workout Log from the same program exists, even with a skip', () => {
+    expect(
+      skipStatesOn(
+        today,
+        [skip(today, 'Ill')],
+        [{ trainingProgramId: 'push', date: today }],
+      ),
+    ).toEqual([{ state: 'completed', skipReason: null }]);
+  });
+
+  it('is not skipped by a skip of another day', () => {
+    expect(skipStatesOn('2026-12-12', [skip('2026-12-11')])).toEqual([
+      { state: 'missed', skipReason: null },
+    ]);
+  });
+
+  it('applies to an occurrence of a Workout Schedule', () => {
+    // 2026-12-14 is a Monday.
+    const days = resolveScheduledWorkouts({
+      dates: ['2026-12-14', '2026-12-21'],
+      today,
+      oneOffs: [],
+      schedules: [
+        {
+          id: 'mondays',
+          ...push,
+          weekdays: [1],
+          startDate: today,
+          endDate: null,
+        },
+      ],
+      skips: [skip('2026-12-21', 'Holiday')],
+      workoutLogs: [],
+    });
+    expect(
+      Object.values(days).map((day) =>
+        day.map(({ state, skipReason }) => ({ state, skipReason })),
+      ),
+    ).toEqual([
+      [{ state: 'planned', skipReason: null }],
+      [{ state: 'skipped', skipReason: 'Holiday' }],
+    ]);
+  });
+
+  it('produces nothing for a skip on a day with no Scheduled Workout', () => {
+    const days = resolveScheduledWorkouts({
+      dates: ['2026-12-20'],
+      today,
+      oneOffs: [],
+      schedules: [],
+      skips: [skip('2026-12-20', 'Ill')],
+      workoutLogs: [],
+    });
+    expect(days).toEqual({ '2026-12-20': [] });
   });
 });

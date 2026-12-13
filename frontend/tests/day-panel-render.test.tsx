@@ -7,6 +7,8 @@ import { startWorkoutLog } from '@features/workout-logs/actions';
 import {
   createWorkoutSchedule,
   deleteWorkoutSchedule,
+  skipScheduledWorkout,
+  unskipScheduledWorkout,
   updateWorkoutSchedule,
 } from '@features/calendar/actions';
 import type { CalendarDay, ScheduledWorkout } from '@shared/types/calendar';
@@ -20,11 +22,14 @@ vi.mock('@features/calendar/actions', () => ({
   createWorkoutSchedule: vi.fn(),
   updateWorkoutSchedule: vi.fn(),
   deleteWorkoutSchedule: vi.fn(),
+  skipScheduledWorkout: vi.fn(),
+  unskipScheduledWorkout: vi.fn(),
 }));
 
 const today = '2026-12-13';
 const push = { id: 'push', title: 'Push day' };
 const run = { id: 'run', title: 'Easy run' };
+const legs = { id: 'legs', title: 'Leg day' };
 
 function scheduled(
   program: typeof push,
@@ -34,6 +39,7 @@ function scheduled(
     trainingProgramId: program.id,
     title: program.title,
     state,
+    skipReason: null,
     oneOffId: `one-off-${program.id}`,
     schedule: null,
   };
@@ -221,5 +227,95 @@ describe('DayPanel actions', () => {
     ]);
     expect(panel.getByText('Missed · Repeats Mon')).toBeInTheDocument();
     expect(panel.queryByRole('button', { name: /Edit/ })).toBeNull();
+  });
+
+  it('offers Skip on planned and missed workouts, Edit skip on a skipped one with its reason, and nothing on a completed one', () => {
+    const past = renderDay('2026-12-12', [
+      scheduled(push, 'missed'),
+      { ...scheduled(run, 'skipped'), skipReason: 'Ill' },
+      scheduled(legs, 'completed'),
+    ]);
+    expect(
+      past
+        .getAllByRole('button')
+        .map(
+          (button) => button.getAttribute('aria-label') ?? button.textContent,
+        ),
+    ).toEqual(['Close', 'Skip Push day', 'Edit the skip of Easy run']);
+    expect(past.getByText('Skipped')).toBeInTheDocument();
+    expect(past.getByText('Reason: Ill')).toBeInTheDocument();
+  });
+
+  it('offers Skip next to Start on a planned workout today', () => {
+    const panel = renderDay(today, [scheduled(push, 'planned')]);
+    expect(panel.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(
+      panel.getByRole('button', { name: 'Skip Push day' }),
+    ).toBeInTheDocument();
+  });
+
+  it('skips with a reason, or without one', async () => {
+    const panel = renderDay('2026-12-20', [
+      scheduled(push, 'planned'),
+      scheduled(run, 'planned'),
+    ]);
+    await userEvent.click(panel.getByRole('button', { name: 'Skip Push day' }));
+    const form = within(panel.getByRole('form', { name: 'Skip Push day' }));
+    await userEvent.type(
+      form.getByLabelText('Reason (optional)'),
+      'Travelling',
+    );
+    await userEvent.click(form.getByRole('button', { name: 'Skip' }));
+    expect(skipScheduledWorkout).toHaveBeenCalledWith(
+      '2026-12-20',
+      'push',
+      'Travelling',
+    );
+
+    await userEvent.click(panel.getByRole('button', { name: 'Skip Easy run' }));
+    await userEvent.click(
+      within(panel.getByRole('form', { name: 'Skip Easy run' })).getByRole(
+        'button',
+        { name: 'Skip' },
+      ),
+    );
+    expect(skipScheduledWorkout).toHaveBeenCalledWith('2026-12-20', 'run', '');
+  });
+
+  it("edits a skip's reason and removes the skip", async () => {
+    const panel = renderDay('2026-12-20', [
+      { ...scheduled(push, 'skipped'), skipReason: 'Ill' },
+    ]);
+    const toggle = panel.getByRole('button', {
+      name: 'Edit the skip of Push day',
+    });
+    await userEvent.click(toggle);
+    let form = within(
+      panel.getByRole('form', { name: 'Edit the skip of Push day' }),
+    );
+    const reason = form.getByLabelText('Reason (optional)');
+    expect(reason).toHaveValue('Ill');
+    await userEvent.clear(reason);
+    await userEvent.type(reason, 'Travelling');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    expect(skipScheduledWorkout).toHaveBeenCalledWith(
+      '2026-12-20',
+      'push',
+      'Travelling',
+    );
+
+    await userEvent.click(toggle);
+    form = within(
+      panel.getByRole('form', { name: 'Edit the skip of Push day' }),
+    );
+    await userEvent.click(form.getByRole('button', { name: 'Remove skip' }));
+    expect(unskipScheduledWorkout).toHaveBeenCalledWith('2026-12-20', 'push');
+  });
+
+  it('disables Skip offline on a past missed workout and says why', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const panel = renderDay('2026-12-12', [scheduled(push, 'missed')]);
+    expect(panel.getByRole('button', { name: 'Skip Push day' })).toBeDisabled();
+    expect(panel.getByRole('status')).toHaveTextContent("You're offline.");
   });
 });

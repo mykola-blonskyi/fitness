@@ -218,6 +218,13 @@
       "when": 1797191314964,
       "tag": "0030_hesitant_marvel_zombies",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797192799956,
+      "tag": "0031_slippery_rogue",
+      "breakpoints": true
     }
   ]
 }

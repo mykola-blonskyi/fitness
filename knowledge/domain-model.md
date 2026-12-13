@@ -200,7 +200,7 @@ Relationships:
 
 Responsibilities:
 
-A Training Program planned for one date. Its state (planned, completed, missed) is derived on read from the date, today and the day's Workout Logs, and is never stored — see Business Rules.
+A Training Program planned for one date. Its state (planned, completed, skipped, missed) is derived on read from the date, today, the day's Workout Logs and skips, and is never stored — see Business Rules.
 
 Fields:
 
@@ -224,6 +224,24 @@ Fields:
 - weekdays (ISO 1 to 7, at least one)
 - start_date
 - end_date (nullable; none means it runs until ended)
+
+Relationships:
+
+- many_to_one User
+- many_to_one Training Program
+
+---
+
+### Scheduled Workout Skip
+
+Responsibilities:
+
+Marks a Scheduled Workout as deliberately skipped. Keyed by the Scheduled Workout's identity, so it covers a one-off and a Workout Schedule occurrence alike.
+
+Fields:
+
+- date; unique per (user, Training Program, date)
+- reason (nullable, at most 100 characters)
 
 Relationships:
 

@@ -33,8 +33,11 @@ A Training Program planned for one date. Its identity is (user, Training Program
 A Scheduled Workout has a state that is derived on every read and never stored:
 
 - **completed**: a Workout Log from the same Training Program exists on that date.
-- **planned**: not completed, and the date is today or later.
-- **missed**: not completed, and the date is in the past.
+- **skipped**: not completed, and the user recorded a skip for it, with an optional reason.
+- **planned**: neither of the above, and the date is today or later.
+- **missed**: neither of the above, and the date is in the past.
+
+A **skip** (`scheduled_workout_skips`) is keyed by the Scheduled Workout's identity, so it applies to a one-off and to a schedule's occurrence alike. It can be set, edited and removed on any date that has the Scheduled Workout.
 
 "Today" is the server's UTC date, the same one the rest of the app uses. No link is stored between a Scheduled Workout and the Workout Log that completes it.
 
@@ -111,7 +114,8 @@ Gym and diet terms that a general-purpose translator gets wrong in this domain �
 | Workout | тренування | тренировка | entrenamiento |
 | Scheduled Workout | заплановане тренування | запланированная тренировка | entrenamiento programado |
 | Workout Schedule | розклад тренувань | расписание тренировок | horario de entrenamiento |
-| Planned / Completed / Missed (Scheduled Workout state) | заплановано / виконано / пропущено | запланирована / выполнена / пропущена | programado / completado / no realizado |
+| Planned / Completed / Skipped / Missed (Scheduled Workout state) | заплановано / виконано / пропущено / не виконано | запланирована / выполнена / пропущена / не выполнена | programado / completado / omitido / no realizado |
+| Skip (a Scheduled Workout) | пропустити | пропустить | omitir |
 | Food Item | продукт | продукт | alimento |
 | Progress photo | фото прогресу | фото прогресса | foto de progreso |
 | Baseline (session) | базова сесія | базовая сессия | sesión de referencia |
