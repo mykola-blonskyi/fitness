@@ -9,6 +9,7 @@ import { AdminExercisesModule } from './admin/exercises/admin-exercises.module';
 import { AdminFoodItemsModule } from './admin/food-items/admin-food-items.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { CalendarModule } from './calendar/calendar.module';
 import { CalorieTargetsModule } from './calorie-targets/calorie-targets.module';
 import { DailyLogsModule } from './daily-logs/daily-logs.module';
 import { DbModule } from './db/db.module';
@@ -46,6 +47,7 @@ import { WorkoutLogsModule } from './workout-logs/workout-logs.module';
     TrainingProgramsModule,
     WorkoutLogsModule,
     PhotoSessionsModule,
+    CalendarModule,
     AdminExercisesModule,
     AdminFoodItemsModule,
     DemoModule,

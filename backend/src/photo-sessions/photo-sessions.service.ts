@@ -9,12 +9,15 @@ import {
 } from '@nestjs/common';
 import {
   and,
+  asc,
   count,
   desc,
   eq,
   getTableColumns,
   gt,
+  gte,
   inArray,
+  lte,
   sql,
 } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -271,6 +274,27 @@ export class PhotoSessionsService {
         photos.filter((photo) => photo.photoSessionId === session.id),
       ),
     );
+  }
+
+  async listInRange(
+    userId: string,
+    from: string,
+    to: string,
+  ): Promise<{ id: string; date: string }[]> {
+    return this.db
+      .select({
+        id: schema.photoSessions.id,
+        date: schema.photoSessions.date,
+      })
+      .from(schema.photoSessions)
+      .where(
+        and(
+          eq(schema.photoSessions.userId, userId),
+          gte(schema.photoSessions.date, from),
+          lte(schema.photoSessions.date, to),
+        ),
+      )
+      .orderBy(asc(schema.photoSessions.createdAt));
   }
 
   async findOne(userId: string, id: string): Promise<PhotoSessionResponse> {

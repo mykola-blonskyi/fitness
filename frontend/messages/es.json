@@ -1,14 +1,17 @@
 {
   "Diary": {
     "kicker": "Diario · hoy",
+    "kickerDay": "Diario",
     "weightForm": {
       "label": "Peso de hoy",
+      "labelDay": "Peso",
       "unitAriaLabel": "Unidad de peso",
       "saving": "Guardando…",
       "update": "Actualizar",
       "log": "Registrar",
       "savedOffline": "Guardado sin conexión: se sincronizará automáticamente en cuanto vuelvas a tener conexión.",
-      "remove": "Eliminar el pesaje de hoy"
+      "remove": "Eliminar el pesaje de hoy",
+      "removeDay": "Eliminar este pesaje"
     },
     "weightTrend": {
       "heading": "Evolución del peso",
@@ -754,6 +757,7 @@
       "home": "Inicio",
       "diary": "Diario",
       "photos": "Fotos",
+      "calendar": "Calendario",
       "training": "Programas",
       "workouts": "Entrenamientos",
       "exercises": "Ejercicios",
@@ -924,6 +928,44 @@
           ]
         }
       ]
+    }
+  },
+  "Calendar": {
+    "kicker": "Calendario",
+    "viewLabel": "Vista del calendario",
+    "views": {
+      "month": "Mes",
+      "week": "Semana"
+    },
+    "previous": {
+      "month": "Mes anterior",
+      "week": "Semana anterior"
+    },
+    "next": {
+      "month": "Mes siguiente",
+      "week": "Semana siguiente"
+    },
+    "today": "Hoy",
+    "legend": {
+      "workout": "Entrenamiento",
+      "weighIn": "Pesaje",
+      "photoSession": "Sesión de fotos"
+    },
+    "summary": {
+      "day": "{date}: {summary}",
+      "workouts": "{count, plural, one {# entrenamiento} other {# entrenamientos}}",
+      "weighIn": "pesaje",
+      "photoSessions": "{count, plural, one {# sesión de fotos} other {# sesiones de fotos}}",
+      "empty": "nada registrado"
+    },
+    "panel": {
+      "close": "Cerrar",
+      "empty": "No hay nada registrado este día.",
+      "workouts": "Entrenamientos",
+      "weighIn": "Pesaje",
+      "openDiary": "Abrir en el diario",
+      "photoSessions": "Sesiones de fotos",
+      "photoSession": "{total, plural, one {Sesión de fotos} other {Sesión de fotos {number}}}"
     }
   }
 }

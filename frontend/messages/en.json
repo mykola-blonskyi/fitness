@@ -1,14 +1,17 @@
 {
   "Diary": {
     "kicker": "Diary · today",
+    "kickerDay": "Diary",
     "weightForm": {
       "label": "Weight today",
+      "labelDay": "Weight",
       "unitAriaLabel": "Weight unit",
       "saving": "Saving…",
       "update": "Update",
       "log": "Log",
       "savedOffline": "Saved offline — will sync automatically once you're back online.",
-      "remove": "Remove today's weigh-in"
+      "remove": "Remove today's weigh-in",
+      "removeDay": "Remove this weigh-in"
     },
     "weightTrend": {
       "heading": "Weight trend",
@@ -754,6 +757,7 @@
       "home": "Home",
       "diary": "Diary",
       "photos": "Photos",
+      "calendar": "Calendar",
       "training": "Training",
       "workouts": "Workouts",
       "exercises": "Exercises",
@@ -924,6 +928,44 @@
           ]
         }
       ]
+    }
+  },
+  "Calendar": {
+    "kicker": "Calendar",
+    "viewLabel": "Calendar view",
+    "views": {
+      "month": "Month",
+      "week": "Week"
+    },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
+    "today": "Today",
+    "legend": {
+      "workout": "Workout",
+      "weighIn": "Weigh-in",
+      "photoSession": "Photo session"
+    },
+    "summary": {
+      "day": "{date}: {summary}",
+      "workouts": "{count, plural, one {# workout} other {# workouts}}",
+      "weighIn": "weigh-in",
+      "photoSessions": "{count, plural, one {# photo session} other {# photo sessions}}",
+      "empty": "nothing logged"
+    },
+    "panel": {
+      "close": "Close",
+      "empty": "Nothing logged on this day.",
+      "workouts": "Workouts",
+      "weighIn": "Weigh-in",
+      "openDiary": "Open in diary",
+      "photoSessions": "Photo sessions",
+      "photoSession": "{total, plural, one {Photo session} other {Photo session {number}}}"
     }
   }
 }
