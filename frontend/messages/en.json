@@ -223,6 +223,12 @@
     "errors": {
       "createFailed": "Couldn't create that program — try again.",
       "addExerciseFailed": "Couldn't add that exercise — try again."
+    },
+    "confirm": {
+      "deactivateTitle": "Deactivate {title}?",
+      "archiveTitle": "Archive {title}?",
+      "scheduleRemoved": "Its schedule will be removed from the calendar from today on. Past workouts stay, and activating it again won't bring the schedule back.",
+      "cancel": "Cancel"
     }
   },
   "Workouts": {

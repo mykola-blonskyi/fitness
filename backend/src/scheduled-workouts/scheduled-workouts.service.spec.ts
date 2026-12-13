@@ -87,7 +87,11 @@ function fakeDb({
 }
 
 function buildService(db: ReturnType<typeof fakeDb>) {
-  const programs = new TrainingProgramsService(db as never, {} as never);
+  const programs = new TrainingProgramsService(
+    db as never,
+    {} as never,
+    {} as never,
+  );
   return new ScheduledWorkoutsService(db as never, programs);
 }
 

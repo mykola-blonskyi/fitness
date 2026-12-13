@@ -223,6 +223,12 @@
     "errors": {
       "createFailed": "No se ha podido crear ese programa. Inténtalo de nuevo.",
       "addExerciseFailed": "No se ha podido añadir ese ejercicio; inténtalo de nuevo."
+    },
+    "confirm": {
+      "deactivateTitle": "¿Desactivar «{title}»?",
+      "archiveTitle": "¿Archivar «{title}»?",
+      "scheduleRemoved": "Su horario de entrenamiento se quitará del calendario a partir de hoy. Los entrenamientos pasados se conservan y, si lo vuelves a activar, el horario no volverá.",
+      "cancel": "Cancelar"
     }
   },
   "Workouts": {

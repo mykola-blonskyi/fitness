@@ -20,5 +20,6 @@ export interface TrainingProgram {
   title: string;
   isArchived: boolean;
   isActive: boolean;
+  hasUpcomingSchedule: boolean;
   exercises: ProgramExercise[];
 }

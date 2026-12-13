@@ -3,12 +3,14 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  forwardRef,
 } from '@nestjs/common';
 import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { DB } from '../db/db.module';
+import { DB, type Tx } from '../db/db.module';
 import * as schema from '../db/schema';
 import { ExercisesService } from '../exercises/exercises.service';
+import { ScheduledWorkoutsService } from '../scheduled-workouts/scheduled-workouts.service';
 import type { AddProgramExerciseDto } from './dto/add-program-exercise.dto';
 import type { CreateTrainingProgramDto } from './dto/create-training-program.dto';
 import type { ReorderProgramExercisesDto } from './dto/reorder-program-exercises.dto';
@@ -26,6 +28,8 @@ export class TrainingProgramsService {
   constructor(
     @Inject(DB) private readonly db: NodePgDatabase<typeof schema>,
     private readonly exercisesService: ExercisesService,
+    @Inject(forwardRef(() => ScheduledWorkoutsService))
+    private readonly scheduledWorkoutsService: ScheduledWorkoutsService,
   ) {}
 
   // Reused by every route on an existing program - same ownership-check
@@ -129,9 +133,10 @@ export class TrainingProgramsService {
     if (programs.length === 0) return [];
 
     const programIds = programs.map((program) => program.id);
-    const [exerciseRows, activeIds] = await Promise.all([
+    const [exerciseRows, activeIds, plannedIds] = await Promise.all([
       this.fetchProgramExercises(programIds),
       this.getActiveProgramIds(userId, programIds),
+      this.scheduledWorkoutsService.plannedProgramIds(userId),
     ]);
 
     return programs.map((program) =>
@@ -139,26 +144,31 @@ export class TrainingProgramsService {
         program,
         exerciseRows.filter((row) => row.trainingProgramId === program.id),
         activeIds.has(program.id),
+        plannedIds.has(program.id),
       ),
     );
   }
 
   async findOne(userId: string, id: string): Promise<TrainingProgramResponse> {
     const program = await this.getOwnedProgram(userId, id);
-    const [exerciseRows, activeIds] = await Promise.all([
+    const [exerciseRows, activeIds, plannedIds] = await Promise.all([
       this.fetchProgramExercises([id]),
       this.getActiveProgramIds(userId, [id]),
+      this.scheduledWorkoutsService.plannedProgramIds(userId),
     ]);
-    return toTrainingProgramResponse(program, exerciseRows, activeIds.has(id));
+    return toTrainingProgramResponse(
+      program,
+      exerciseRows,
+      activeIds.has(id),
+      plannedIds.has(id),
+    );
   }
 
-  // Archiving already clears active status, so isActive alone covers it.
-  async findActive(
-    userId: string,
-    id: string,
-  ): Promise<TrainingProgramResponse> {
-    const program = await this.findOne(userId, id);
-    if (!program.isActive) {
+  // Archiving already clears active status, so active status alone covers it.
+  async findActive(userId: string, id: string) {
+    const program = await this.getOwnedProgram(userId, id);
+    const activeIds = await this.getActiveProgramIds(userId, [id]);
+    if (!activeIds.has(id)) {
       throw new BadRequestException('Training program is not currently active');
     }
     return program;
@@ -176,7 +186,7 @@ export class TrainingProgramsService {
     // Starts inactive, same as isArchived starting false - activating is a
     // separate, explicit step so a program under construction doesn't show
     // up as "currently active" before it has any exercises.
-    return toTrainingProgramResponse(inserted, [], false);
+    return toTrainingProgramResponse(inserted, [], false, false);
   }
 
   // orderIndex is server-assigned (never client-supplied) as max(existing)
@@ -289,33 +299,20 @@ export class TrainingProgramsService {
   ): Promise<TrainingProgramResponse> {
     await this.getOwnedProgram(userId, programId);
 
-    if (isArchived) {
-      // Archiving also drops active status - an archived program is frozen
-      // from edits, so it can't stay "currently active". Reactivating
-      // (unarchiving) does NOT restore it; the user re-activates explicitly.
-      await this.db
-        .delete(schema.userActivePrograms)
-        .where(
-          and(
-            eq(schema.userActivePrograms.userId, userId),
-            eq(schema.userActivePrograms.trainingProgramId, programId),
-          ),
-        );
-    }
+    await this.db.transaction(async (tx) => {
+      if (isArchived) {
+        // Archiving also drops active status - an archived program is frozen
+        // from edits, so it can't stay "currently active". Reactivating
+        // (unarchiving) does NOT restore it; the user re-activates explicitly.
+        await this.dropActive(tx, userId, programId);
+      }
+      await tx
+        .update(schema.trainingPrograms)
+        .set({ isArchived, updatedAt: new Date() })
+        .where(eq(schema.trainingPrograms.id, programId));
+    });
 
-    const [updated] = await this.db
-      .update(schema.trainingPrograms)
-      .set({ isArchived, updatedAt: new Date() })
-      .where(eq(schema.trainingPrograms.id, programId))
-      .returning();
-
-    const exerciseRows = await this.fetchProgramExercises([programId]);
-    const activeIds = await this.getActiveProgramIds(userId, [programId]);
-    return toTrainingProgramResponse(
-      updated,
-      exerciseRows,
-      activeIds.has(programId),
-    );
+    return this.findOne(userId, programId);
   }
 
   async archive(userId: string, programId: string) {
@@ -350,8 +347,13 @@ export class TrainingProgramsService {
     programId: string,
   ): Promise<TrainingProgramResponse> {
     await this.getOwnedProgram(userId, programId);
+    await this.db.transaction((tx) => this.dropActive(tx, userId, programId));
+    return this.findOne(userId, programId);
+  }
 
-    await this.db
+  // The only way out of active use, so no inactive program stays planned.
+  private async dropActive(tx: Tx, userId: string, programId: string) {
+    await tx
       .delete(schema.userActivePrograms)
       .where(
         and(
@@ -359,8 +361,11 @@ export class TrainingProgramsService {
           eq(schema.userActivePrograms.trainingProgramId, programId),
         ),
       );
-
-    return this.findOne(userId, programId);
+    await this.scheduledWorkoutsService.stopPlanningProgram(
+      tx,
+      userId,
+      programId,
+    );
   }
 
   async exportRows(userId: string) {

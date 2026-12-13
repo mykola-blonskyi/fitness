@@ -5,10 +5,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  forwardRef,
 } from '@nestjs/common';
 import { and, asc, count, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { DB } from '../db/db.module';
+import { DB, type Tx } from '../db/db.module';
 import * as schema from '../db/schema';
 import { todayIso } from '../shared/date';
 import { TrainingProgramsService } from '../training-programs/training-programs.service';
@@ -17,6 +18,8 @@ import {
   type LoggedWorkout,
   type ScheduledWorkout,
 } from './scheduled-workout-states';
+
+type Db = NodePgDatabase<typeof schema>;
 
 const MAX_UPCOMING_ONE_OFFS = 100;
 const MAX_RUNNING_SCHEDULES = 50;
@@ -34,7 +37,8 @@ interface ScheduleChange {
 @Injectable()
 export class ScheduledWorkoutsService {
   constructor(
-    @Inject(DB) private readonly db: NodePgDatabase<typeof schema>,
+    @Inject(DB) private readonly db: Db,
+    @Inject(forwardRef(() => TrainingProgramsService))
     private readonly trainingProgramsService: TrainingProgramsService,
   ) {}
 
@@ -276,18 +280,95 @@ export class ScheduledWorkoutsService {
   }
 
   async removeSchedule(userId: string, id: string): Promise<void> {
-    const today = todayIso();
     const schedule = await this.findSchedule(userId, id);
+    await this.endSchedule(this.db, { id, ...schedule }, todayIso());
+  }
+
+  private async endSchedule(
+    db: Db | Tx,
+    schedule: { id: string; startDate: string; endDate: string | null },
+    today: string,
+  ): Promise<void> {
     if (schedule.startDate >= today) {
-      await this.db
+      await db
         .delete(schema.workoutSchedules)
-        .where(eq(schema.workoutSchedules.id, id));
+        .where(eq(schema.workoutSchedules.id, schedule.id));
     } else if (schedule.endDate === null || schedule.endDate >= today) {
-      await this.db
+      await db
         .update(schema.workoutSchedules)
         .set({ endDate: dayBefore(today) })
-        .where(eq(schema.workoutSchedules.id, id));
+        .where(eq(schema.workoutSchedules.id, schedule.id));
     }
+  }
+
+  async stopPlanningProgram(
+    tx: Tx,
+    userId: string,
+    trainingProgramId: string,
+  ): Promise<void> {
+    const today = todayIso();
+    const schedules = await tx
+      .select({
+        id: schema.workoutSchedules.id,
+        startDate: schema.workoutSchedules.startDate,
+        endDate: schema.workoutSchedules.endDate,
+      })
+      .from(schema.workoutSchedules)
+      .where(
+        and(
+          eq(schema.workoutSchedules.userId, userId),
+          eq(schema.workoutSchedules.trainingProgramId, trainingProgramId),
+        ),
+      );
+    for (const schedule of schedules) {
+      await this.endSchedule(tx, schedule, today);
+    }
+    await tx
+      .delete(schema.oneOffScheduledWorkouts)
+      .where(
+        and(
+          eq(schema.oneOffScheduledWorkouts.userId, userId),
+          eq(
+            schema.oneOffScheduledWorkouts.trainingProgramId,
+            trainingProgramId,
+          ),
+          gte(schema.oneOffScheduledWorkouts.date, today),
+        ),
+      );
+  }
+
+  async plannedProgramIds(userId: string): Promise<Set<string>> {
+    const today = todayIso();
+    const [schedules, oneOffs] = await Promise.all([
+      this.db
+        .selectDistinct({
+          trainingProgramId: schema.workoutSchedules.trainingProgramId,
+        })
+        .from(schema.workoutSchedules)
+        .where(
+          and(
+            eq(schema.workoutSchedules.userId, userId),
+            or(
+              isNull(schema.workoutSchedules.endDate),
+              gte(schema.workoutSchedules.endDate, today),
+            ),
+          ),
+        ),
+      this.db
+        .selectDistinct({
+          trainingProgramId: schema.oneOffScheduledWorkouts.trainingProgramId,
+        })
+        .from(schema.oneOffScheduledWorkouts)
+        .where(
+          and(
+            eq(schema.oneOffScheduledWorkouts.userId, userId),
+            gte(schema.oneOffScheduledWorkouts.date, today),
+          ),
+        ),
+    ]);
+    return new Set(
+      [...schedules, ...oneOffs].map((row) => row.trainingProgramId),
+    );
   }
 
   private async findSchedule(userId: string, id: string) {
