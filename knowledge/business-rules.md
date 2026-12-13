@@ -230,7 +230,7 @@ Why: this app handles real health data (weight, date of birth, goals) — sendin
 
 ## PWA offline supports queued writes, not just cached reads
 
-The service worker caches active programs/exercises/recent logs for offline viewing. Workout sets and weight entries written while offline queue in IndexedDB and flush to the NestJS API in order once connectivity returns. The flush is not the service worker's: it runs in the React tree (`OfflineIndicator`, mounted by `TopBar`) on the `online` event, so a queue drains only while a tab is open. No conflict resolution is needed — workout sets are append-only, and a weight write is a last-write-wins upsert on its own `(user, date)` row.
+The service worker caches active programs/exercises/recent logs for offline viewing. Workout sets and weight entries written while offline queue in IndexedDB and flush to the NestJS API in order once connectivity returns. The flush is not the service worker's: it runs in the React tree (`OfflineIndicator`, mounted by `TopBar`) on the `online` event, so a queue drains only while a tab is open. No conflict resolution is needed — a weight write is a last-write-wins upsert on its own `(user, date)` row, and a workout set carries a client write id, unique per Workout Log, so a set the queue sends twice is inserted once.
 
 Why: "gym usage without internet" only holds if the core action (logging a set) works with no signal, not just viewing cached data.
 

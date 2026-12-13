@@ -172,7 +172,9 @@ describe('offline-queue-store drain', () => {
 
   it('keeps a write enqueued while the drain was in flight', async () => {
     registerSyncHandler('test/write', async () => {
-      useOfflineQueueStore.getState().enqueue('test/write', { id: 'b' });
+      useOfflineQueueStore
+        .getState()
+        .enqueue('test/write', { id: 'b' }, 'write-b');
     });
     useOfflineQueueStore.setState({ queue: [write('a')], dropped: [] });
 

@@ -9,8 +9,11 @@ export interface QueuedWrite<TPayload = unknown> {
 }
 
 // Replays a write through the same Server Action the online path uses.
+// `writeId` is the same on the first attempt and every replay, so a
+// backend that inserts can use it to refuse a second copy.
 export type SyncHandler<TPayload = unknown, TResult = unknown> = (
   payload: TPayload,
+  writeId: string,
 ) => Promise<TResult>;
 
 // A refusal on the merits (validation, 4xx): a replay fails the same way,

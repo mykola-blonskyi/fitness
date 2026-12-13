@@ -38,7 +38,7 @@ interface OfflineQueueState {
   // wrong identity.
   ownerUserId: string | null;
   setOwnerUserId: (userId: string) => void;
-  enqueue: <TPayload>(type: string, payload: TPayload) => void;
+  enqueue: <TPayload>(type: string, payload: TPayload, id: string) => void;
   drain: () => Promise<void>;
 }
 
@@ -61,9 +61,9 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
         }
       },
 
-      enqueue: (type, payload) => {
+      enqueue: (type, payload, id) => {
         const item: QueuedWrite = {
-          id: crypto.randomUUID(),
+          id,
           type,
           payload,
           createdAt: Date.now(),

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSyncedWrite } from '@shared/offline/create-synced-write';
 import {
   clearSyncHandlers,
@@ -32,7 +32,7 @@ describe('createSyncedWrite', () => {
     });
 
     const handler = getSyncHandler('test/success')!;
-    await expect(handler({ n: 1 })).resolves.toEqual({});
+    await expect(handler({ n: 1 }, 'write-1')).resolves.toEqual({});
   });
 
   it('registers a replay handler that throws when the resolved result carries an error', async () => {
@@ -44,7 +44,9 @@ describe('createSyncedWrite', () => {
     );
 
     const handler = getSyncHandler('test/failure')!;
-    await expect(handler({ n: 1 })).rejects.toThrow(PermanentWriteError);
+    await expect(handler({ n: 1 }, 'write-1')).rejects.toThrow(
+      PermanentWriteError,
+    );
   });
 
   it('queues the write when the action rejects instead of losing it', async () => {
@@ -58,6 +60,25 @@ describe('createSyncedWrite', () => {
 
     await expect(write({ n: 1 })).resolves.toEqual({ status: 'queued' });
     expect(useOfflineQueueStore.getState().queue).toHaveLength(1);
+  });
+
+  it('replays a queued write under the id its first attempt used', async () => {
+    clearSyncHandlers();
+    const action = vi.fn(async () => {
+      throw new Error('fetch failed');
+    });
+    const write = createSyncedWrite<{ n: number }, Result>(
+      'test/same-id',
+      action,
+    );
+
+    await write({ n: 1 });
+    const [queued] = useOfflineQueueStore.getState().queue;
+    await useOfflineQueueStore.getState().drain();
+
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(action).toHaveBeenNthCalledWith(1, { n: 1 }, queued.id);
+    expect(action).toHaveBeenNthCalledWith(2, { n: 1 }, queued.id);
   });
 
   // proxy.ts answers an expired session's POST with this body. Queueing it
@@ -82,6 +103,6 @@ describe('createSyncedWrite', () => {
     createSyncedWrite<number, number>('test/raw', async (n) => n * 2);
 
     const handler = getSyncHandler('test/raw')!;
-    await expect(handler(5)).resolves.toBe(10);
+    await expect(handler(5, 'write-1')).resolves.toBe(10);
   });
 });

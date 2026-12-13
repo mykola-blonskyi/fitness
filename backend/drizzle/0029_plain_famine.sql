@@ -1,0 +1,2 @@
+ALTER TABLE "workout_sets" ADD COLUMN "client_write_id" uuid;--> statement-breakpoint
+ALTER TABLE "workout_sets" ADD CONSTRAINT "workout_sets_workout_log_id_client_write_id_unique" UNIQUE("workout_log_id","client_write_id");

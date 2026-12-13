@@ -33,7 +33,7 @@ export async function drainQueue(
     }
 
     try {
-      await handler(item.payload);
+      await handler(item.payload, item.id);
       remaining.shift();
     } catch (err) {
       if (!(err instanceof PermanentWriteError)) {

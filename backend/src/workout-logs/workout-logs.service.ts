@@ -168,7 +168,9 @@ export class WorkoutLogsService {
   // setNumber is server-assigned per (workoutLogId, exerciseId) as
   // max(existing) + 1, same convention as programExercises' orderIndex -
   // computed as a subquery inside the insert so the read and the write are
-  // one round trip, not two racing ones.
+  // one round trip, not two racing ones. The offline queue can send one
+  // set more than once (a lost answer, a reload mid-drain, a second tab);
+  // a repeated clientWriteId returns the row the first send inserted.
   async logSet(
     userId: string,
     workoutLogId: string,
@@ -192,19 +194,29 @@ export class WorkoutLogsService {
         weightUnit: values.weightUnit,
         reps: values.reps,
         durationSeconds: values.durationSeconds,
+        clientWriteId: dto.clientWriteId ?? null,
+      })
+      .onConflictDoNothing({
+        target: [
+          schema.workoutSets.workoutLogId,
+          schema.workoutSets.clientWriteId,
+        ],
       })
       .returning();
+    const set =
+      inserted ??
+      (await this.findSetByClientWriteId(workoutLogId, dto.clientWriteId!));
 
     return toWorkoutSetResponse({
-      id: inserted.id,
-      exerciseId: inserted.exerciseId,
+      id: set.id,
+      exerciseId: set.exerciseId,
       exerciseName: exercise.name,
       exerciseCategory: exercise.category,
-      setNumber: inserted.setNumber,
-      weight: inserted.weight,
-      weightUnit: inserted.weightUnit,
-      reps: inserted.reps,
-      durationSeconds: inserted.durationSeconds,
+      setNumber: set.setNumber,
+      weight: set.weight,
+      weightUnit: set.weightUnit,
+      reps: set.reps,
+      durationSeconds: set.durationSeconds,
     });
   }
 
@@ -230,5 +242,21 @@ export class WorkoutLogsService {
       )
       .where(eq(schema.dailyLogs.userId, userId));
     return { workoutLogs, workoutSets };
+  }
+
+  private async findSetByClientWriteId(
+    workoutLogId: string,
+    clientWriteId: string,
+  ): Promise<typeof schema.workoutSets.$inferSelect> {
+    const [row] = await this.db
+      .select()
+      .from(schema.workoutSets)
+      .where(
+        and(
+          eq(schema.workoutSets.workoutLogId, workoutLogId),
+          eq(schema.workoutSets.clientWriteId, clientWriteId),
+        ),
+      );
+    return row;
   }
 }

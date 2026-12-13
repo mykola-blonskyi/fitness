@@ -56,6 +56,7 @@ export type LogWorkoutSetState = FormActionError<LogWorkoutSetInput>;
 export async function logWorkoutSet(
   workoutLogId: string,
   input: LogWorkoutSetInput,
+  clientWriteId: string,
 ): Promise<LogWorkoutSetState> {
   const [tv, t] = await Promise.all([
     getTranslations('Validation'),
@@ -69,7 +70,7 @@ export async function logWorkoutSet(
     async mutate(parsed) {
       await apiFetch<WorkoutSet>(`/workout-logs/${workoutLogId}/sets`, {
         method: 'POST',
-        body: JSON.stringify(parsed),
+        body: JSON.stringify({ ...parsed, clientWriteId }),
       });
       revalidatePath(WORKOUT_PAGE, 'page');
       return {};
