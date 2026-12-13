@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, getTableColumns } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { DB } from '../db/db.module';
+import { DB, type Tx } from '../db/db.module';
 import * as schema from '../db/schema';
 import { resolveUserLocale } from '../shared/locale';
 import { sumCountedTotals } from './diet-totals';
@@ -12,10 +12,6 @@ export type DietRow = typeof schema.diets.$inferSelect;
 export type DietItemRow = typeof schema.dietItems.$inferSelect;
 export type DietCalculationMetadata =
   (typeof schema.diets.$inferInsert)['calculationMetadata'];
-
-type Tx = Parameters<
-  Parameters<NodePgDatabase<typeof schema>['transaction']>[0]
->[0];
 
 interface InsertGeneratedDietInput {
   userId: string;

@@ -1,9 +1,12 @@
 import { Global, Inject, Module, OnModuleDestroy } from '@nestjs/common';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema';
 
 export const DB = 'DB';
+export type Tx = Parameters<
+  Parameters<NodePgDatabase<typeof schema>['transaction']>[0]
+>[0];
 const PG_POOL = 'PG_POOL';
 
 const CONNECTION_TIMEOUT_MS = 10_000;

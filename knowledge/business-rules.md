@@ -42,6 +42,8 @@ A one-off can only be created on today or later, for a Training Program that is 
 
 A Workout Schedule produces a Scheduled Workout on every date that falls on one of its weekdays between its start and end dates, both inclusive. It is created under the same active-program and not-before-today rules as a one-off, and its end date cannot precede its start date. Once its start date has passed it is never rewritten (ADR-029): new weekdays end it the day before today and continue in a new row from today; deleting it sets its end date to the day before today. Its end date alone changes in place, never to a past date. A schedule starting today or later is changed in place, and deleted outright. An ended schedule cannot be changed. A Scheduled Workout from a schedule has no per-day remove.
 
+Deactivating or archiving a Training Program stops the calendar planning it, in the same transaction as the status change: each of its Workout Schedules that has not ended gets the delete rule above, and its one-offs dated today or later are removed. Everything before today stays, so its past Scheduled Workouts keep their state and title. Activating or reactivating it restores nothing. The deactivate and archive confirmations warn about this only when the program has a schedule that has not ended or a one-off from today on.
+
 ---
 
 ## Workout Set weight/reps vs. duration follows the exercise's category

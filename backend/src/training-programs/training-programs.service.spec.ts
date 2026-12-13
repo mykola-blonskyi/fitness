@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import * as schema from '../db/schema';
 import { TrainingProgramsService } from './training-programs.service';
 
 function buildDb(overrides: { program: unknown; inserted: unknown }) {
@@ -53,6 +54,7 @@ describe('TrainingProgramsService.addExercise', () => {
     const service = new TrainingProgramsService(
       db as never,
       buildExercises(exercise) as never,
+      {} as never,
     );
 
     const result = await service.addExercise('user-1', 'program-1', dto);
@@ -75,6 +77,7 @@ describe('TrainingProgramsService.addExercise', () => {
     const service = new TrainingProgramsService(
       db as never,
       buildExercises(undefined) as never,
+      {} as never,
     );
 
     await expect(
@@ -82,4 +85,82 @@ describe('TrainingProgramsService.addExercise', () => {
     ).rejects.toThrow(NotFoundException);
     expect(db.insert).not.toHaveBeenCalled();
   });
+});
+
+describe('TrainingProgramsService program lifecycle', () => {
+  const program = {
+    id: 'program-1',
+    userId: 'user-1',
+    title: 'Push day',
+    isArchived: false,
+  };
+
+  function build() {
+    const chain = (): unknown =>
+      new Proxy(
+        {},
+        {
+          get: (_, prop) =>
+            prop === 'then'
+              ? (resolve: (rows: unknown[]) => void) => resolve([])
+              : () => chain(),
+        },
+      );
+    const db = {
+      query: {
+        trainingPrograms: { findFirst: jest.fn().mockResolvedValue(program) },
+      },
+      select: jest.fn(() => chain()),
+      insert: jest.fn(() => chain()),
+      update: jest.fn(() => chain()),
+      delete: jest.fn(() => chain()),
+    };
+    const tx = {
+      update: jest.fn(() => chain()),
+      delete: jest.fn(() => chain()),
+    };
+    const transaction = jest.fn((run: (t: typeof tx) => Promise<void>) =>
+      run(tx),
+    );
+    const scheduledWorkouts = {
+      stopPlanningProgram: jest.fn().mockResolvedValue(undefined),
+      plannedProgramIds: jest.fn().mockResolvedValue(new Set()),
+    };
+    const service = new TrainingProgramsService(
+      { ...db, transaction } as never,
+      {} as never,
+      scheduledWorkouts as never,
+    );
+    return {
+      service,
+      tx,
+      transaction,
+      stop: scheduledWorkouts.stopPlanningProgram,
+    };
+  }
+
+  it.each(['deactivate', 'archive'] as const)(
+    '%s stops the calendar planning the program in the same transaction',
+    async (action) => {
+      const { service, tx, stop } = build();
+      await service[action]('user-1', 'program-1');
+      expect(tx.delete).toHaveBeenCalledWith(schema.userActivePrograms);
+      expect(stop).toHaveBeenCalledWith(tx, 'user-1', 'program-1');
+    },
+  );
+
+  it('archive marks the program archived in that same transaction', async () => {
+    const { service, tx } = build();
+    await service.archive('user-1', 'program-1');
+    expect(tx.update).toHaveBeenCalledWith(schema.trainingPrograms);
+  });
+
+  it.each(['activate', 'reactivate'] as const)(
+    '%s restores no schedule',
+    async (action) => {
+      const { service, stop } = build();
+      await service[action]('user-1', 'program-1');
+      expect(stop).not.toHaveBeenCalled();
+    },
+  );
 });

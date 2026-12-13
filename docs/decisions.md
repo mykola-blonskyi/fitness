@@ -473,3 +473,17 @@ A Workout Schedule is stored as one rule row: Training Program, weekdays, start 
 Because past occurrences exist only as the rule that produces them, a schedule whose start date has passed is never rewritten in place. New weekdays end the row the day before today and continue in a new row from today, and deleting it sets its end date to the day before today. Only the end date of a started schedule changes in place, and never to a past date. A schedule that has not started yet is updated in place or deleted outright.
 
 Full rationale/alternatives: `~/Documents/obsidian-notes/projects_history/fitness/docs/decisions.md`.
+
+---
+
+## ADR-030: A write that must commit with another module's write takes the caller's transaction
+
+Date: 2026-12-13
+
+Status: Accepted
+
+When one module's change must commit together with a change to tables another module owns, the owning service exposes a method that takes the caller's transaction handle (`Tx` from `db/db.module.ts`) and runs its own queries on it. The caller opens the transaction. ADR-027 holds: each query still lives in the service that owns its table.
+
+If the two modules already depend on each other the other way, both sides of the cycle are marked with `forwardRef`, on the module imports and on the injected service. The first case is `TrainingProgramsService` calling `ScheduledWorkoutsService.stopPlanningProgram` when a program is deactivated or archived.
+
+Full rationale/alternatives: `~/Documents/obsidian-notes/projects_history/fitness/docs/decisions.md`.
