@@ -1,7 +1,15 @@
 import { useTranslations } from 'next-intl';
-import { CameraIcon, ScaleIcon, TrainingIcon } from '@shared/ui/icons';
+import {
+  CalendarIcon,
+  CameraIcon,
+  CheckIcon,
+  CloseIcon,
+  ScaleIcon,
+  TrainingIcon,
+} from '@shared/ui/icons';
 
-export type MarkKind = 'workout' | 'weighIn' | 'photoSession';
+export type MarkKind =
+  'workout' | 'weighIn' | 'photoSession' | 'planned' | 'completed' | 'missed';
 
 const MARKS = {
   workout: {
@@ -18,6 +26,18 @@ const MARKS = {
     Icon: CameraIcon,
     className:
       'rounded-[7px] border-accent-3 bg-[color-mix(in_srgb,var(--accent-3)_30%,transparent)]',
+  },
+  planned: {
+    Icon: CalendarIcon,
+    className: 'rounded-full border-dashed border-ink bg-transparent',
+  },
+  completed: {
+    Icon: CheckIcon,
+    className: 'rounded-full border-ok bg-ok-soft',
+  },
+  missed: {
+    Icon: CloseIcon,
+    className: 'rounded-full border-dashed border-warn bg-warn-soft',
   },
 } as const;
 

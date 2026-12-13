@@ -5,6 +5,7 @@ import { useFormatter } from 'next-intl';
 import type { CalendarDay } from '@shared/types/calendar';
 import { DayCell } from '@features/calendar/components/DayCell';
 import { DayPanel } from '@features/calendar/components/DayPanel';
+import type { ActiveProgram } from '@features/calendar/components/DayPlan';
 
 export function CalendarGrid({
   weeks,
@@ -12,6 +13,7 @@ export function CalendarGrid({
   today,
   month,
   locale,
+  activePrograms,
 }: {
   weeks: string[][];
   days: CalendarDay[];
@@ -19,9 +21,11 @@ export function CalendarGrid({
   // The visible month as YYYY-MM; null in week view, where no day is outside.
   month: string | null;
   locale: string;
+  activePrograms: ActiveProgram[];
 }) {
   const format = useFormatter();
-  const [selected, setSelected] = useState<CalendarDay | null>(null);
+  // A date, not the day, so a write's re-render reaches the open panel.
+  const [selected, setSelected] = useState<string | null>(null);
   const byDate = new Map(days.map((day) => [day.date, day]));
 
   return (
@@ -48,14 +52,16 @@ export function CalendarGrid({
               isToday={date === today}
               isOutside={month !== null && !date.startsWith(month)}
               expanded={month === null}
-              onOpen={() => setSelected(day)}
+              onOpen={() => setSelected(date)}
             />
           );
         })}
       </div>
       <DayPanel
-        day={selected}
+        day={selected === null ? null : byDate.get(selected)!}
+        today={today}
         locale={locale}
+        activePrograms={activePrograms}
         onClose={() => setSelected(null)}
       />
     </>

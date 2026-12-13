@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   and,
   asc,
@@ -42,22 +37,6 @@ export class WorkoutLogsService {
     private readonly trainingProgramsService: TrainingProgramsService,
     private readonly exercisesService: ExercisesService,
   ) {}
-
-  // Reuses TrainingProgramsService rather than re-querying
-  // trainingPrograms/userActivePrograms directly - findOne() already
-  // throws NotFoundException for a foreign/nonexistent id; archiving
-  // already clears active status (see training-programs.service.ts's
-  // setArchived), so isActive alone covers "currently active" too.
-  private async getActiveOwnedProgram(userId: string, programId: string) {
-    const program = await this.trainingProgramsService.findOne(
-      userId,
-      programId,
-    );
-    if (!program.isActive) {
-      throw new BadRequestException('Training program is not currently active');
-    }
-    return program;
-  }
 
   // workoutLogs carries no userId column, same convention as `diets` -
   // ownership is only verifiable by joining through its Daily Log.
@@ -123,7 +102,7 @@ export class WorkoutLogsService {
     let title = dto.title?.trim() || undefined;
 
     if (dto.trainingProgramId) {
-      const program = await this.getActiveOwnedProgram(
+      const program = await this.trainingProgramsService.findActive(
         userId,
         dto.trainingProgramId,
       );
@@ -173,11 +152,19 @@ export class WorkoutLogsService {
     userId: string,
     from: string,
     to: string,
-  ): Promise<{ id: string; title: string; date: string }[]> {
+  ): Promise<
+    {
+      id: string;
+      title: string;
+      trainingProgramId: string | null;
+      date: string;
+    }[]
+  > {
     return this.db
       .select({
         id: schema.workoutLogs.id,
         title: schema.workoutLogs.title,
+        trainingProgramId: schema.workoutLogs.trainingProgramId,
         date: schema.dailyLogs.date,
       })
       .from(schema.workoutLogs)

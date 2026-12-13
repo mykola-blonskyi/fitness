@@ -9,6 +9,10 @@ import {
   CalendarMark,
   type MarkKind,
 } from '@features/calendar/components/CalendarMark';
+import {
+  DayPlan,
+  type ActiveProgram,
+} from '@features/calendar/components/DayPlan';
 
 function PanelLink({
   href,
@@ -35,11 +39,15 @@ function PanelLink({
 
 export function DayPanel({
   day,
+  today,
   locale,
+  activePrograms,
   onClose,
 }: {
   day: CalendarDay | null;
+  today: string;
   locale: string;
+  activePrograms: ActiveProgram[];
   onClose: () => void;
 }) {
   const t = useTranslations('Calendar.panel');
@@ -53,6 +61,7 @@ export function DayPanel({
 
   const isEmpty =
     day !== null &&
+    day.scheduledWorkouts.length === 0 &&
     day.workoutLogs.length === 0 &&
     !day.hasWeighIn &&
     day.photoSessions.length === 0;
@@ -140,6 +149,13 @@ export function DayPanel({
               </ul>
             </section>
           )}
+
+          <DayPlan
+            day={day}
+            today={today}
+            locale={locale}
+            activePrograms={activePrograms}
+          />
         </div>
       )}
     </dialog>

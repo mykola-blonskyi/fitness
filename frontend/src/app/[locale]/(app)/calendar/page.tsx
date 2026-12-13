@@ -9,6 +9,7 @@ import {
 import { apiFetch } from '@libs/api-client';
 import { todayIso } from '@libs/date';
 import type { CalendarDay } from '@shared/types/calendar';
+import type { TrainingProgram } from '@shared/types/training-program';
 import { Page } from '@shared/ui/components/Page';
 import { ChevronLeftIcon, ChevronRightIcon } from '@shared/ui/icons';
 
@@ -26,11 +27,15 @@ export default async function CalendarPage({
   const { view, anchor } = parseCalendarParams(await searchParams, today);
   const grid = buildCalendarGrid(view, anchor, weekStartFor(locale));
 
-  const [t, format, days] = await Promise.all([
+  const [t, format, days, programs] = await Promise.all([
     getTranslations('Calendar'),
     getFormatter(),
     apiFetch<CalendarDay[]>(`/calendar?from=${grid.from}&to=${grid.to}`),
+    apiFetch<TrainingProgram[]>('/training-programs'),
   ]);
+  const activePrograms = programs
+    .filter((program) => program.isActive)
+    .map(({ id, title }) => ({ id, title }));
 
   // Plain anchors rather than Link: the service worker caches document
   // loads only, so this keeps every range the user opened readable offline.
@@ -101,6 +106,7 @@ export default async function CalendarPage({
           today={today}
           month={view === 'month' ? anchor.slice(0, 7) : null}
           locale={locale}
+          activePrograms={activePrograms}
         />
       </section>
 

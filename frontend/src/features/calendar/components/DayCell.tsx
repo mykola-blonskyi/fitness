@@ -20,6 +20,12 @@ export function DayCell({
   const date = new Date(day.date + 'T00:00:00Z');
 
   const parts = [
+    ...day.scheduledWorkouts.map((scheduled) =>
+      t('scheduledWorkout', {
+        title: scheduled.title,
+        state: scheduled.state,
+      }),
+    ),
     day.workoutLogs.length > 0 &&
       t('workouts', { count: day.workoutLogs.length }),
     day.hasWeighIn && t('weighIn'),
@@ -57,6 +63,9 @@ export function DayCell({
         {format.dateTime(date, { day: 'numeric' })}
       </span>
       <span className="flex flex-wrap items-center gap-0.5 md:gap-1">
+        {day.scheduledWorkouts.map((scheduled) => (
+          <CalendarMark key={scheduled.oneOffId} kind={scheduled.state} />
+        ))}
         {day.workoutLogs.length > 0 && (
           <span className="flex items-center gap-0.5">
             <CalendarMark kind="workout" />
@@ -72,6 +81,16 @@ export function DayCell({
       </span>
       {expanded && (
         <span className="hidden w-full flex-col gap-0.5 md:flex">
+          {day.scheduledWorkouts
+            .filter((scheduled) => scheduled.state !== 'completed')
+            .map((scheduled) => (
+              <span
+                key={scheduled.oneOffId}
+                className="truncate text-xs text-muted"
+              >
+                {scheduled.title}
+              </span>
+            ))}
           {day.workoutLogs.map((log) => (
             <span key={log.id} className="truncate text-xs">
               {log.title}

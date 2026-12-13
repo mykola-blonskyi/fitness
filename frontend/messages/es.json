@@ -949,14 +949,18 @@
     "legend": {
       "workout": "Entrenamiento",
       "weighIn": "Pesaje",
-      "photoSession": "Sesión de fotos"
+      "photoSession": "Sesión de fotos",
+      "planned": "Programado",
+      "completed": "Completado",
+      "missed": "No realizado"
     },
     "summary": {
       "day": "{date}: {summary}",
       "workouts": "{count, plural, one {# entrenamiento} other {# entrenamientos}}",
       "weighIn": "pesaje",
       "photoSessions": "{count, plural, one {# sesión de fotos} other {# sesiones de fotos}}",
-      "empty": "nada registrado"
+      "empty": "nada registrado",
+      "scheduledWorkout": "{title}: {state, select, planned {programado} completed {completado} other {no realizado}}"
     },
     "panel": {
       "close": "Cerrar",
@@ -966,6 +970,24 @@
       "openDiary": "Abrir en el diario",
       "photoSessions": "Sesiones de fotos",
       "photoSession": "{total, plural, one {Sesión de fotos} other {Sesión de fotos {number}}}"
+    },
+    "plan": {
+      "heading": "Programados",
+      "states": {
+        "planned": "Programado",
+        "completed": "Completado",
+        "missed": "No realizado"
+      },
+      "start": "Empezar",
+      "remove": "Quitar",
+      "removeLabel": "Quitar {title}",
+      "scheduleLabel": "Programar un entrenamiento",
+      "schedule": "Programar",
+      "noActivePrograms": "No tienes programas de entrenamiento activos.",
+      "allScheduled": "Todos tus programas de entrenamiento activos ya están programados este día.",
+      "newProgram": "Nuevo programa de entrenamiento",
+      "offline": "Estás sin conexión. Podrás programar de nuevo cuando vuelvas a estar en línea.",
+      "failed": "No se pudo. Inténtalo de nuevo."
     }
   }
 }

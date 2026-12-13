@@ -949,14 +949,18 @@
     "legend": {
       "workout": "Тренировка",
       "weighIn": "Взвешивание",
-      "photoSession": "Фотосессия"
+      "photoSession": "Фотосессия",
+      "planned": "Запланирована",
+      "completed": "Выполнена",
+      "missed": "Пропущена"
     },
     "summary": {
       "day": "{date}: {summary}",
       "workouts": "{count, plural, one {# тренировка} few {# тренировки} other {# тренировок}}",
       "weighIn": "взвешивание",
       "photoSessions": "{count, plural, one {# фотосессия} few {# фотосессии} other {# фотосессий}}",
-      "empty": "ничего не записано"
+      "empty": "ничего не записано",
+      "scheduledWorkout": "{title}: {state, select, planned {запланирована} completed {выполнена} other {пропущена}}"
     },
     "panel": {
       "close": "Закрыть",
@@ -966,6 +970,24 @@
       "openDiary": "Открыть в дневнике",
       "photoSessions": "Фотосессии",
       "photoSession": "{total, plural, one {Фотосессия} other {Фотосессия {number}}}"
+    },
+    "plan": {
+      "heading": "Запланировано",
+      "states": {
+        "planned": "Запланирована",
+        "completed": "Выполнена",
+        "missed": "Пропущена"
+      },
+      "start": "Начать",
+      "remove": "Убрать",
+      "removeLabel": "Убрать {title}",
+      "scheduleLabel": "Запланировать тренировку",
+      "schedule": "Запланировать",
+      "noActivePrograms": "У вас нет активных тренировочных программ.",
+      "allScheduled": "Все активные тренировочные программы уже запланированы на этот день.",
+      "newProgram": "Новая тренировочная программа",
+      "offline": "Вы офлайн. Планирование снова заработает, когда появится связь.",
+      "failed": "Не получилось. Попробуйте ещё раз."
     }
   }
 }

@@ -7,3 +7,7 @@ export function assertValidDate(date: string): void {
     throw new BadRequestException('date must be in YYYY-MM-DD format');
   }
 }
+
+export function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}

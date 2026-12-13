@@ -949,14 +949,18 @@
     "legend": {
       "workout": "Тренування",
       "weighIn": "Зважування",
-      "photoSession": "Фотосесія"
+      "photoSession": "Фотосесія",
+      "planned": "Заплановано",
+      "completed": "Виконано",
+      "missed": "Пропущено"
     },
     "summary": {
       "day": "{date}: {summary}",
       "workouts": "{count, plural, one {# тренування} few {# тренування} other {# тренувань}}",
       "weighIn": "зважування",
       "photoSessions": "{count, plural, one {# фотосесія} few {# фотосесії} other {# фотосесій}}",
-      "empty": "нічого не записано"
+      "empty": "нічого не записано",
+      "scheduledWorkout": "{title}: {state, select, planned {заплановано} completed {виконано} other {пропущено}}"
     },
     "panel": {
       "close": "Закрити",
@@ -966,6 +970,24 @@
       "openDiary": "Відкрити в щоденнику",
       "photoSessions": "Фотосесії",
       "photoSession": "{total, plural, one {Фотосесія} other {Фотосесія {number}}}"
+    },
+    "plan": {
+      "heading": "Заплановано",
+      "states": {
+        "planned": "Заплановано",
+        "completed": "Виконано",
+        "missed": "Пропущено"
+      },
+      "start": "Почати",
+      "remove": "Прибрати",
+      "removeLabel": "Прибрати {title}",
+      "scheduleLabel": "Запланувати тренування",
+      "schedule": "Запланувати",
+      "noActivePrograms": "У вас немає активних тренувальних програм.",
+      "allScheduled": "Усі активні тренувальні програми вже заплановані на цей день.",
+      "newProgram": "Нова тренувальна програма",
+      "offline": "Ви офлайн. Планування знову запрацює, щойно зʼявиться звʼязок.",
+      "failed": "Не вдалося. Спробуйте ще раз."
     }
   }
 }

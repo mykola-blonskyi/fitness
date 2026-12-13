@@ -34,6 +34,14 @@ Why: a live join through Program Exercise would let already-logged history silen
 
 ---
 
+## A Scheduled Workout's state is derived, never stored
+
+A Scheduled Workout is `completed` when a Workout Log from the same Training Program exists on its date, otherwise `planned` when the date is today or later, otherwise `missed`. One pure function (`scheduled-workout-states.ts`) computes this on every calendar read. "Today" is the server's UTC date.
+
+A one-off can only be created on today or later, for a Training Program that is currently active for the caller (the same rule and error as starting a Workout Log). Scheduling the same program on the same day again changes nothing. A one-off dated today or later can be removed and leaves no row; a past one cannot be removed. Starting a planned workout starts an ordinary Workout Log; any active program can still be started on any day without a plan.
+
+---
+
 ## Workout Set weight/reps vs. duration follows the exercise's category
 
 Same pattern as Program Exercise targets (FITNESS-18): a cardio-category Exercise is logged by `duration_seconds`, every other category by `weight` + `reps` together — never both, never neither. Enforced server-side in `workout-set-values.ts`, not a DB CHECK constraint, mirroring `program-exercise-targets.ts`.
@@ -162,7 +170,7 @@ An Exercise or Food Item a user creates is stored with `author_id` set and `is_v
 
 ## Per-user limits
 
-Every user gets the same limits (ADR-028). A photo upload is a presigned POST policy that MinIO enforces: at most 10 MB, `image/*` content type. At most 3 photo sessions in any rolling 24 hours, checked when an upload URL is issued and when a session is confirmed. Requests are throttled per user at 300 a minute, and upload-url and retry-analysis at 10 per 10 minutes. Names are at most 100 characters; per-100 g calories at most 900, protein, carbs and fat at most 100 g.
+Every user gets the same limits (ADR-028). A photo upload is a presigned POST policy that MinIO enforces: at most 10 MB, `image/*` content type. At most 3 photo sessions in any rolling 24 hours, checked when an upload URL is issued and when a session is confirmed. Requests are throttled per user at 300 a minute, and upload-url and retry-analysis at 10 per 10 minutes. A user has at most 100 one-off Scheduled Workouts dated today or later. Names are at most 100 characters; per-100 g calories at most 900, protein, carbs and fat at most 100 g.
 
 ---
 

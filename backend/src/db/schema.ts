@@ -273,6 +273,24 @@ export const workoutSets = pgTable(
   (table) => [index().on(table.workoutLogId), index().on(table.exerciseId)],
 );
 
+export const oneOffScheduledWorkouts = pgTable(
+  'one_off_scheduled_workouts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trainingProgramId: uuid('training_program_id')
+      .notNull()
+      .references(() => trainingPrograms.id, { onDelete: 'cascade' }),
+    date: date('date').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [unique().on(table.userId, table.trainingProgramId, table.date)],
+);
+
 // Real tables, not enums: Food Preference needs a stable row id to target
 // polymorphically ("exclude everything in this category"), which a pgEnum
 // can't provide. Rows are fixed and seeded once by seed-food-catalog.ts.

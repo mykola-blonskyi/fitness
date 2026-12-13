@@ -949,14 +949,18 @@
     "legend": {
       "workout": "Workout",
       "weighIn": "Weigh-in",
-      "photoSession": "Photo session"
+      "photoSession": "Photo session",
+      "planned": "Planned",
+      "completed": "Completed",
+      "missed": "Missed"
     },
     "summary": {
       "day": "{date}: {summary}",
       "workouts": "{count, plural, one {# workout} other {# workouts}}",
       "weighIn": "weigh-in",
       "photoSessions": "{count, plural, one {# photo session} other {# photo sessions}}",
-      "empty": "nothing logged"
+      "empty": "nothing logged",
+      "scheduledWorkout": "{title} {state, select, planned {planned} completed {completed} other {missed}}"
     },
     "panel": {
       "close": "Close",
@@ -966,6 +970,24 @@
       "openDiary": "Open in diary",
       "photoSessions": "Photo sessions",
       "photoSession": "{total, plural, one {Photo session} other {Photo session {number}}}"
+    },
+    "plan": {
+      "heading": "Scheduled",
+      "states": {
+        "planned": "Planned",
+        "completed": "Completed",
+        "missed": "Missed"
+      },
+      "start": "Start",
+      "remove": "Remove",
+      "removeLabel": "Remove {title}",
+      "scheduleLabel": "Schedule a workout",
+      "schedule": "Schedule",
+      "noActivePrograms": "You have no active training programs.",
+      "allScheduled": "Every active training program is already scheduled on this day.",
+      "newProgram": "New training program",
+      "offline": "You're offline. Scheduling works again once you're back online.",
+      "failed": "That did not work. Try again."
     }
   }
 }
