@@ -1,10 +1,15 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  lte,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../db/db.module';
 import * as schema from '../db/schema';
@@ -32,22 +37,6 @@ export class WorkoutLogsService {
     private readonly trainingProgramsService: TrainingProgramsService,
     private readonly exercisesService: ExercisesService,
   ) {}
-
-  // Reuses TrainingProgramsService rather than re-querying
-  // trainingPrograms/userActivePrograms directly - findOne() already
-  // throws NotFoundException for a foreign/nonexistent id; archiving
-  // already clears active status (see training-programs.service.ts's
-  // setArchived), so isActive alone covers "currently active" too.
-  private async getActiveOwnedProgram(userId: string, programId: string) {
-    const program = await this.trainingProgramsService.findOne(
-      userId,
-      programId,
-    );
-    if (!program.isActive) {
-      throw new BadRequestException('Training program is not currently active');
-    }
-    return program;
-  }
 
   // workoutLogs carries no userId column, same convention as `diets` -
   // ownership is only verifiable by joining through its Daily Log.
@@ -113,7 +102,7 @@ export class WorkoutLogsService {
     let title = dto.title?.trim() || undefined;
 
     if (dto.trainingProgramId) {
-      const program = await this.getActiveOwnedProgram(
+      const program = await this.trainingProgramsService.findActive(
         userId,
         dto.trainingProgramId,
       );
@@ -157,6 +146,40 @@ export class WorkoutLogsService {
         setRows.filter((set) => set.workoutLogId === row.workoutLog.id),
       ),
     );
+  }
+
+  async listInRange(
+    userId: string,
+    from: string,
+    to: string,
+  ): Promise<
+    {
+      id: string;
+      title: string;
+      trainingProgramId: string | null;
+      date: string;
+    }[]
+  > {
+    return this.db
+      .select({
+        id: schema.workoutLogs.id,
+        title: schema.workoutLogs.title,
+        trainingProgramId: schema.workoutLogs.trainingProgramId,
+        date: schema.dailyLogs.date,
+      })
+      .from(schema.workoutLogs)
+      .innerJoin(
+        schema.dailyLogs,
+        eq(schema.dailyLogs.id, schema.workoutLogs.dailyLogId),
+      )
+      .where(
+        and(
+          eq(schema.dailyLogs.userId, userId),
+          gte(schema.dailyLogs.date, from),
+          lte(schema.dailyLogs.date, to),
+        ),
+      )
+      .orderBy(asc(schema.workoutLogs.createdAt));
   }
 
   async findOne(userId: string, id: string): Promise<WorkoutLogResponse> {

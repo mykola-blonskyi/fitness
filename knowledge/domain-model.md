@@ -13,6 +13,9 @@ erDiagram
   users ||--o{ food_preferences : sets
   users ||--o{ diet_preferences : sets
   users ||--o{ photo_sessions : owns
+  users ||--o{ one_off_scheduled_workouts : plans
+  users ||--o{ workout_schedules : plans
+  users ||--o{ scheduled_workout_skips : records
 
   daily_logs ||--o{ workout_logs : anchors
   daily_logs ||--o{ progress_photos : anchors
@@ -22,6 +25,9 @@ erDiagram
   program_exercises }o--|| exercises : names
   workout_logs ||--o{ workout_sets : records
   workout_logs }o--o| training_programs : copied_from
+  one_off_scheduled_workouts }o--|| training_programs : schedules
+  workout_schedules }o--|| training_programs : repeats
+  scheduled_workout_skips }o--|| training_programs : skips
   workout_sets }o--|| exercises : names
   exercises ||--o{ exercise_translations : localized_by
 
@@ -191,6 +197,60 @@ Relationships:
 - many_to_one Daily Log
 - many_to_one Training Program (nullable — ad hoc workouts allowed)
 - one_to_many Workout Sets
+
+---
+
+### Scheduled Workout (one-off)
+
+Responsibilities:
+
+A Training Program planned for one date. Its state (planned, completed, skipped, missed) is derived on read from the date, today, the day's Workout Logs and skips, and is never stored — see Business Rules.
+
+Fields:
+
+- date; unique per (user, Training Program, date)
+
+Relationships:
+
+- many_to_one User
+- many_to_one Training Program
+
+---
+
+### Workout Schedule
+
+Responsibilities:
+
+Repeats a Training Program on chosen weekdays. Its Scheduled Workouts are computed on read from the rule (ADR-029); a one-off and a schedule on the same program and date are one Scheduled Workout.
+
+Fields:
+
+- weekdays (ISO 1 to 7, at least one)
+- start_date
+- end_date (nullable; none means it runs until ended)
+
+Relationships:
+
+- many_to_one User
+- many_to_one Training Program
+
+---
+
+### Scheduled Workout Skip
+
+Responsibilities:
+
+Marks a Scheduled Workout as deliberately skipped. Keyed by the Scheduled Workout's identity, so it covers a one-off and a Workout Schedule occurrence alike.
+
+Fields:
+
+- date; unique per (user, Training Program, date)
+- reason (nullable, at most 100 characters)
+
+Relationships:
+
+- many_to_one User
+- many_to_one Training Program
 
 ---
 

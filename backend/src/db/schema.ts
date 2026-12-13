@@ -11,6 +11,7 @@ import {
   index,
   boolean,
   integer,
+  smallint,
   jsonb,
 } from 'drizzle-orm/pg-core';
 import { eq } from 'drizzle-orm';
@@ -271,6 +272,64 @@ export const workoutSets = pgTable(
       .defaultNow(),
   },
   (table) => [index().on(table.workoutLogId), index().on(table.exerciseId)],
+);
+
+export const oneOffScheduledWorkouts = pgTable(
+  'one_off_scheduled_workouts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trainingProgramId: uuid('training_program_id')
+      .notNull()
+      .references(() => trainingPrograms.id, { onDelete: 'cascade' }),
+    date: date('date').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [unique().on(table.userId, table.trainingProgramId, table.date)],
+);
+
+export const workoutSchedules = pgTable(
+  'workout_schedules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trainingProgramId: uuid('training_program_id')
+      .notNull()
+      .references(() => trainingPrograms.id, { onDelete: 'cascade' }),
+    // ISO weekdays, 1 is Monday.
+    weekdays: smallint('weekdays').array().notNull(),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index().on(table.userId)],
+);
+
+export const scheduledWorkoutSkips = pgTable(
+  'scheduled_workout_skips',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trainingProgramId: uuid('training_program_id')
+      .notNull()
+      .references(() => trainingPrograms.id, { onDelete: 'cascade' }),
+    date: date('date').notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [unique().on(table.userId, table.trainingProgramId, table.date)],
 );
 
 // Real tables, not enums: Food Preference needs a stable row id to target

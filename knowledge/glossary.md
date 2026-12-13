@@ -26,6 +26,25 @@ A named, reusable set of planned exercises (`training_programs` + `program_exerc
 
 A record of a completed training session (`workout_logs` + `workout_sets`), optionally linked to the Training Program it came from. Workout Logs remain intact even if the source Training Program is edited or deleted later — history is never retroactively altered.
 
+### Scheduled Workout
+
+A Training Program planned for one date. Its identity is (user, Training Program, date), so the same program on the same day is one Scheduled Workout. It comes from a **one-off** (`one_off_scheduled_workouts`), from a **Workout Schedule**, or from both when they land the same program on the same day. A one-off is created on today or a later day; one dated today or later can be removed, a past one cannot.
+
+A Scheduled Workout has a state that is derived on every read and never stored:
+
+- **completed**: a Workout Log from the same Training Program exists on that date.
+- **skipped**: not completed, and the user recorded a skip for it, with an optional reason.
+- **planned**: neither of the above, and the date is today or later.
+- **missed**: neither of the above, and the date is in the past.
+
+A **skip** (`scheduled_workout_skips`) is keyed by the Scheduled Workout's identity, so it applies to a one-off and to a schedule's occurrence alike. It can be set, edited and removed on any date that has the Scheduled Workout.
+
+"Today" is the server's UTC date, the same one the rest of the app uses. No link is stored between a Scheduled Workout and the Workout Log that completes it.
+
+### Workout Schedule
+
+A rule that repeats a Training Program on chosen ISO weekdays from a start date until an optional end date, both inclusive (`workout_schedules`). Its Scheduled Workouts are computed on read and never stored (ADR-029). It starts on today or a later day.
+
 ### Diet
 
 A generated meal plan for a user (`diets` + `diet_items`), valid until regenerated. Regenerating creates a new Diet row; swapping an item edits the existing row in place. The **current diet** is the most recently created Diet row for that user, whenever it was generated; older ones are kept as history, not marked obsolete.
@@ -93,6 +112,10 @@ Gym and diet terms that a general-purpose translator gets wrong in this domain �
 | Target sets / Target reps | цільові підходи / цільові повторення | целевые подходы / целевые повторения | series objetivo / repeticiones objetivo |
 | Training program | тренувальна програма | тренировочная программа | programa de entrenamiento |
 | Workout | тренування | тренировка | entrenamiento |
+| Scheduled Workout | заплановане тренування | запланированная тренировка | entrenamiento programado |
+| Workout Schedule | розклад тренувань | расписание тренировок | horario de entrenamiento |
+| Planned / Completed / Skipped / Missed (Scheduled Workout state) | заплановано / виконано / пропущено / не виконано | запланирована / выполнена / пропущена / не выполнена | programado / completado / omitido / no realizado |
+| Skip (a Scheduled Workout) | пропустити | пропустить | omitir |
 | Food Item | продукт | продукт | alimento |
 | Progress photo | фото прогресу | фото прогресса | foto de progreso |
 | Baseline (session) | базова сесія | базовая сессия | sesión de referencia |

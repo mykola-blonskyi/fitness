@@ -1,12 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { ActiveBadge } from '@features/training-programs/components/ActiveBadge';
-import {
-  activateTrainingProgram,
-  archiveTrainingProgram,
-  deactivateTrainingProgram,
-  reactivateTrainingProgram,
-} from '@features/training-programs/actions';
+import { ProgramStatusButton } from '@features/training-programs/components/ProgramStatusButton';
 import type { TrainingProgram } from '@shared/types/training-program';
 
 interface ProgramHeaderProps {
@@ -36,27 +31,15 @@ export const ProgramHeader = async ({
         </span>
         <div className="flex items-center gap-2">
           {!program.isArchived && (
-            <form
-              action={(program.isActive
-                ? deactivateTrainingProgram
-                : activateTrainingProgram
-              ).bind(null, program.id)}
-            >
-              <button type="submit" className="btn-ghost">
-                {program.isActive ? t('deactivate') : t('activate')}
-              </button>
-            </form>
+            <ProgramStatusButton
+              program={program}
+              change={program.isActive ? 'deactivate' : 'activate'}
+            />
           )}
-          <form
-            action={(program.isArchived
-              ? reactivateTrainingProgram
-              : archiveTrainingProgram
-            ).bind(null, program.id)}
-          >
-            <button type="submit" className="btn-ghost">
-              {program.isArchived ? t('reactivate') : t('archive')}
-            </button>
-          </form>
+          <ProgramStatusButton
+            program={program}
+            change={program.isArchived ? 'reactivate' : 'archive'}
+          />
         </div>
       </div>
       {program.isArchived && (

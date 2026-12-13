@@ -1,14 +1,17 @@
 {
   "Diary": {
     "kicker": "Diary · today",
+    "kickerDay": "Diary",
     "weightForm": {
       "label": "Weight today",
+      "labelDay": "Weight",
       "unitAriaLabel": "Weight unit",
       "saving": "Saving…",
       "update": "Update",
       "log": "Log",
       "savedOffline": "Saved offline — will sync automatically once you're back online.",
-      "remove": "Remove today's weigh-in"
+      "remove": "Remove today's weigh-in",
+      "removeDay": "Remove this weigh-in"
     },
     "weightTrend": {
       "heading": "Weight trend",
@@ -220,6 +223,12 @@
     "errors": {
       "createFailed": "Couldn't create that program — try again.",
       "addExerciseFailed": "Couldn't add that exercise — try again."
+    },
+    "confirm": {
+      "deactivateTitle": "Deactivate {title}?",
+      "archiveTitle": "Archive {title}?",
+      "scheduleRemoved": "Its schedule will be removed from the calendar from today on. Past workouts stay, and activating it again won't bring the schedule back.",
+      "cancel": "Cancel"
     }
   },
   "Workouts": {
@@ -578,6 +587,13 @@
   },
   "Home": {
     "title": "Home",
+    "todayPlan": {
+      "label": "Today's workouts",
+      "start": "Start",
+      "startLabel": "Start {title}",
+      "offline": "You're offline. Start works again once you're back online.",
+      "failed": "That did not work. Try again."
+    },
     "weight": {
       "label": "Weight",
       "value": "{weight} {unit}",
@@ -754,6 +770,7 @@
       "home": "Home",
       "diary": "Diary",
       "photos": "Photos",
+      "calendar": "Calendar",
       "training": "Training",
       "workouts": "Workouts",
       "exercises": "Exercises",
@@ -924,6 +941,88 @@
           ]
         }
       ]
+    }
+  },
+  "Calendar": {
+    "kicker": "Calendar",
+    "viewLabel": "Calendar view",
+    "views": {
+      "month": "Month",
+      "week": "Week"
+    },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
+    "today": "Today",
+    "legend": {
+      "workout": "Workout",
+      "weighIn": "Weigh-in",
+      "photoSession": "Photo session",
+      "planned": "Planned",
+      "completed": "Completed",
+      "skipped": "Skipped",
+      "missed": "Missed"
+    },
+    "summary": {
+      "day": "{date}: {summary}",
+      "workouts": "{count, plural, one {# workout} other {# workouts}}",
+      "weighIn": "weigh-in",
+      "photoSessions": "{count, plural, one {# photo session} other {# photo sessions}}",
+      "empty": "nothing logged",
+      "scheduledWorkout": "{title} {state, select, planned {planned} completed {completed} skipped {skipped} other {missed}}"
+    },
+    "panel": {
+      "close": "Close",
+      "empty": "Nothing logged on this day.",
+      "workouts": "Workouts",
+      "weighIn": "Weigh-in",
+      "openDiary": "Open in diary",
+      "photoSessions": "Photo sessions",
+      "photoSession": "{total, plural, one {Photo session} other {Photo session {number}}}"
+    },
+    "plan": {
+      "heading": "Scheduled",
+      "states": {
+        "planned": "Planned",
+        "completed": "Completed",
+        "skipped": "Skipped",
+        "missed": "Missed"
+      },
+      "start": "Start",
+      "remove": "Remove",
+      "removeLabel": "Remove {title}",
+      "skip": "Skip",
+      "skipLabel": "Skip {title}",
+      "editSkip": "Edit skip",
+      "editSkipLabel": "Edit the skip of {title}",
+      "reason": "Reason (optional)",
+      "skipReason": "Reason: {reason}",
+      "removeSkip": "Remove skip",
+      "scheduleLabel": "Schedule a workout",
+      "schedule": "Schedule",
+      "noActivePrograms": "You have no active training programs.",
+      "allScheduled": "Every active training program is already scheduled on this day.",
+      "newProgram": "New training program",
+      "offline": "You're offline. Scheduling and skipping work again once you're back online.",
+      "failed": "That did not work. Try again.",
+      "repeat": "Repeat on weekdays",
+      "weekdays": "Weekdays",
+      "endDate": "End date (optional)",
+      "pickWeekday": "Pick at least one weekday.",
+      "scheduleOverlap": "This program already repeats in that period. Edit its schedule instead.",
+      "repeats": "Repeats {weekdays}",
+      "repeatsUntil": "Repeats {weekdays} until {date}",
+      "editSchedule": "Edit schedule",
+      "editScheduleLabel": "Edit the schedule of {title}",
+      "editScheduleHint": "Changes apply from today on. Earlier days keep their record.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "deleteSchedule": "Delete schedule"
     }
   }
 }

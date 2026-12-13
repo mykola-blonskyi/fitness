@@ -34,6 +34,22 @@ Why: a live join through Program Exercise would let already-logged history silen
 
 ---
 
+## A Scheduled Workout's state is derived, never stored
+
+A Scheduled Workout is `completed` when a Workout Log from the same Training Program exists on its date, otherwise `skipped` when the user recorded a skip for it, otherwise `planned` when the date is today or later, otherwise `missed`. One pure function (`scheduled-workout-states.ts`) computes this on every calendar read. "Today" is the server's UTC date.
+
+A one-off can only be created on today or later, for a Training Program that is currently active for the caller (the same rule and error as starting a Workout Log). Scheduling the same program on the same day again changes nothing. A one-off dated today or later can be removed and leaves no row; a past one cannot be removed. Starting a planned workout starts an ordinary Workout Log; any active program can still be started on any day without a plan.
+
+A Workout Schedule produces a Scheduled Workout on every date that falls on one of its weekdays between its start and end dates, both inclusive. It is created under the same active-program and not-before-today rules as a one-off, and its end date cannot precede its start date. Once its start date has passed it is never rewritten (ADR-029): new weekdays end it the day before today and continue in a new row from today; deleting it sets its end date to the day before today. Its end date alone changes in place, never to a past date. A schedule starting today or later is changed in place, and deleted outright. An ended schedule cannot be changed. A Scheduled Workout from a schedule has no per-day remove.
+
+Two Workout Schedules of the same Training Program never overlap in dates, whatever their weekdays. A schedule's dates run from its start date to its end date, or without limit when it has none, and a create or change that would overlap another schedule of that program is refused.
+
+A skip can be set on any date, past or future, but only where a Scheduled Workout of that program exists for the caller; setting it again replaces the reason, and removing it returns the state to `planned` or `missed`. The reason is optional. A skip stays stored when a Workout Log later makes the day `completed`, and a skip on a date with no Scheduled Workout produces nothing. Home lists only `planned` Scheduled Workouts, so a skipped one leaves it.
+
+Deactivating or archiving a Training Program stops the calendar planning it, in the same transaction as the status change: each of its Workout Schedules that has not ended gets the delete rule above, and its one-offs dated today or later are removed. Everything before today stays, so its past Scheduled Workouts keep their state and title. Activating or reactivating it restores nothing. The deactivate and archive confirmations warn about this only when the program has a schedule that has not ended or a one-off from today on. Skips are kept.
+
+---
+
 ## Workout Set weight/reps vs. duration follows the exercise's category
 
 Same pattern as Program Exercise targets (FITNESS-18): a cardio-category Exercise is logged by `duration_seconds`, every other category by `weight` + `reps` together — never both, never neither. Enforced server-side in `workout-set-values.ts`, not a DB CHECK constraint, mirroring `program-exercise-targets.ts`.
@@ -162,7 +178,7 @@ An Exercise or Food Item a user creates is stored with `author_id` set and `is_v
 
 ## Per-user limits
 
-Every user gets the same limits (ADR-028). A photo upload is a presigned POST policy that MinIO enforces: at most 10 MB, `image/*` content type. At most 3 photo sessions in any rolling 24 hours, checked when an upload URL is issued and when a session is confirmed. Requests are throttled per user at 300 a minute, and upload-url and retry-analysis at 10 per 10 minutes. Names are at most 100 characters; per-100 g calories at most 900, protein, carbs and fat at most 100 g.
+Every user gets the same limits (ADR-028). A photo upload is a presigned POST policy that MinIO enforces: at most 10 MB, `image/*` content type. At most 3 photo sessions in any rolling 24 hours, checked when an upload URL is issued and when a session is confirmed. Requests are throttled per user at 300 a minute, and upload-url and retry-analysis at 10 per 10 minutes. A user has at most 100 one-off Scheduled Workouts dated today or later and at most 50 Workout Schedules that have not ended, and at most 100 skips dated today or later. A skip reason is at most 100 characters. Names are at most 100 characters; per-100 g calories at most 900, protein, carbs and fat at most 100 g.
 
 ---
 
