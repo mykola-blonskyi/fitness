@@ -301,9 +301,7 @@ export class TrainingProgramsService {
 
     await this.db.transaction(async (tx) => {
       if (isArchived) {
-        // Archiving also drops active status - an archived program is frozen
-        // from edits, so it can't stay "currently active". Reactivating
-        // (unarchiving) does NOT restore it; the user re-activates explicitly.
+        // Unarchiving does not restore active status; the user activates again.
         await this.dropActive(tx, userId, programId);
       }
       await tx
@@ -351,7 +349,6 @@ export class TrainingProgramsService {
     return this.findOne(userId, programId);
   }
 
-  // The only way out of active use, so no inactive program stays planned.
   private async dropActive(tx: Tx, userId: string, programId: string) {
     await tx
       .delete(schema.userActivePrograms)
