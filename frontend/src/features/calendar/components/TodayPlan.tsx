@@ -49,7 +49,7 @@ export function TodayPlan({
       <ul className="grid gap-x-8 gap-y-2 md:grid-cols-2 xl:grid-cols-3">
         {planned.map((scheduled) => (
           <li
-            key={scheduled.oneOffId}
+            key={scheduled.trainingProgramId}
             className="flex items-center justify-between gap-3 border-t border-line-soft pt-2"
           >
             <span className="min-w-0 truncate font-display text-lg font-extrabold">
