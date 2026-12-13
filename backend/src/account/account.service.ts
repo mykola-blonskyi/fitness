@@ -9,6 +9,7 @@ import { ExercisesService } from '../exercises/exercises.service';
 import { FoodItemsService } from '../food-items/food-items.service';
 import { FoodPreferencesService } from '../food-preferences/food-preferences.service';
 import { PhotoSessionsService } from '../photo-sessions/photo-sessions.service';
+import { ScheduledWorkoutsService } from '../scheduled-workouts/scheduled-workouts.service';
 import { StorageService } from '../storage/storage.service';
 import { TrainingProgramsService } from '../training-programs/training-programs.service';
 import { UsersService } from '../users/users.service';
@@ -28,6 +29,7 @@ export class AccountService {
     private readonly exercisesService: ExercisesService,
     private readonly foodItemsService: FoodItemsService,
     private readonly storageService: StorageService,
+    private readonly scheduledWorkoutsService: ScheduledWorkoutsService,
   ) {}
 
   // The user row goes last: once it is gone the caller has no profile left
@@ -54,6 +56,7 @@ export class AccountService {
       photoSessions,
       exercises,
       foodItems,
+      oneOffScheduledWorkouts,
     ] = await Promise.all([
       this.usersService.exportRow(userId),
       this.dailyLogsService.exportRows(userId),
@@ -65,6 +68,7 @@ export class AccountService {
       this.photoSessionsService.exportRows(userId),
       this.exercisesService.exportRows(userId),
       this.foodItemsService.exportRows(userId),
+      this.scheduledWorkoutsService.exportRows(userId),
     ]);
     return {
       user,
@@ -77,6 +81,7 @@ export class AccountService {
       ...photoSessions,
       exercises,
       foodItems,
+      oneOffScheduledWorkouts,
     };
   }
 

@@ -13,6 +13,7 @@ erDiagram
   users ||--o{ food_preferences : sets
   users ||--o{ diet_preferences : sets
   users ||--o{ photo_sessions : owns
+  users ||--o{ one_off_scheduled_workouts : plans
 
   daily_logs ||--o{ workout_logs : anchors
   daily_logs ||--o{ progress_photos : anchors
@@ -22,6 +23,7 @@ erDiagram
   program_exercises }o--|| exercises : names
   workout_logs ||--o{ workout_sets : records
   workout_logs }o--o| training_programs : copied_from
+  one_off_scheduled_workouts }o--|| training_programs : schedules
   workout_sets }o--|| exercises : names
   exercises ||--o{ exercise_translations : localized_by
 
@@ -191,6 +193,23 @@ Relationships:
 - many_to_one Daily Log
 - many_to_one Training Program (nullable — ad hoc workouts allowed)
 - one_to_many Workout Sets
+
+---
+
+### Scheduled Workout (one-off)
+
+Responsibilities:
+
+A Training Program planned for one date. Its state (planned, completed, missed) is derived on read from the date, today and the day's Workout Logs, and is never stored — see Business Rules.
+
+Fields:
+
+- date; unique per (user, Training Program, date)
+
+Relationships:
+
+- many_to_one User
+- many_to_one Training Program
 
 ---
 

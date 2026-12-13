@@ -152,6 +152,18 @@ export class TrainingProgramsService {
     return toTrainingProgramResponse(program, exerciseRows, activeIds.has(id));
   }
 
+  // Archiving already clears active status, so isActive alone covers it.
+  async findActive(
+    userId: string,
+    id: string,
+  ): Promise<TrainingProgramResponse> {
+    const program = await this.findOne(userId, id);
+    if (!program.isActive) {
+      throw new BadRequestException('Training program is not currently active');
+    }
+    return program;
+  }
+
   async create(
     userId: string,
     dto: CreateTrainingProgramDto,

@@ -19,6 +19,7 @@ function build(storageFails = false) {
     {} as never,
     {} as never,
     { removeUserObjects: step('storage', storageFails) } as never,
+    {} as never,
   );
   return { service, calls };
 }
