@@ -9,6 +9,7 @@ import type {
 } from '@features/daily-log/actions';
 import type { CalorieTarget, DietResponse } from '@features/diet/actions';
 import type { PhotoSession } from '@features/photo-sessions/actions';
+import type { CalendarDay } from '@shared/types/calendar';
 import type { TrainingProgram } from '@shared/types/training-program';
 import type { UserProfile } from '@shared/types/user';
 import type { WorkoutLog } from '@shared/types/workout-log';
@@ -31,8 +32,10 @@ import {
   dayIndex,
 } from '@features/daily-log/components/WeightTrendChart';
 import { ActiveBadge } from '@features/training-programs/components/ActiveBadge';
+import { TodayPlan } from '@features/calendar/components/TodayPlan';
 
 const SPAN = {
+  today: 'col-span-2 md:col-span-6 xl:col-span-12',
   weight: 'col-span-2 md:col-span-6 md:row-span-2 xl:col-span-5',
   calories: 'col-span-2 md:col-span-3 md:row-span-2 xl:col-span-3',
   macros: 'col-span-2 md:col-span-3 md:row-span-2 xl:col-span-4',
@@ -522,9 +525,12 @@ export default async function Home({
   const t = await getTranslations('Home');
   const format = await getFormatter();
   const today = todayIso();
-  // (app)/layout.tsx already awaited this one, and repeated endpoints across
+  // (app)/layout.tsx already awaited /users/me, and repeated endpoints across
   // the tiles below collapse the same way - fetch memoization per render pass.
-  const profile = await apiFetch<UserProfile>('/users/me');
+  const [profile, [todayPlan]] = await Promise.all([
+    apiFetch<UserProfile>('/users/me'),
+    apiFetch<CalendarDay[]>(`/calendar?from=${today}&to=${today}`),
+  ]);
   const planSpan = profile.isDemo ? SPAN.planWide : SPAN.plan;
 
   return (
@@ -545,6 +551,12 @@ export default async function Home({
       />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-6 md:gap-4 md:[grid-auto-rows:minmax(120px,auto)] xl:grid-cols-12">
+        <TodayPlan
+          scheduledWorkouts={todayPlan.scheduledWorkouts}
+          today={today}
+          locale={locale}
+          className={SPAN.today}
+        />
         <Suspense fallback={<TileSkeleton span={SPAN.weight} lines={2} />}>
           <WeightTile locale={locale} />
         </Suspense>

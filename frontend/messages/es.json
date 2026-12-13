@@ -581,6 +581,13 @@
   },
   "Home": {
     "title": "Inicio",
+    "todayPlan": {
+      "label": "Entrenamientos de hoy",
+      "start": "Empezar",
+      "startLabel": "Empezar {title}",
+      "offline": "Estás sin conexión. Podrás empezar cuando vuelvas a estar en línea.",
+      "failed": "No se pudo. Inténtalo de nuevo."
+    },
     "weight": {
       "label": "Peso",
       "value": "{weight} {unit}",
