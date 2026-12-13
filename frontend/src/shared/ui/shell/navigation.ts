@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from 'react';
 import {
   AdminIcon,
+  CalendarIcon,
   DiaryIcon,
   DietIcon,
   ExercisesIcon,
@@ -16,6 +17,7 @@ export type NavKey =
   | 'home'
   | 'diary'
   | 'photos'
+  | 'calendar'
   | 'training'
   | 'workouts'
   | 'exercises'
@@ -57,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: 'plan',
     items: [
+      { key: 'calendar', path: '/calendar', icon: CalendarIcon },
       { key: 'training', path: '/training', icon: TrainingIcon },
       { key: 'workouts', path: '/workouts', icon: WorkoutsIcon },
       { key: 'exercises', path: '/exercises', icon: ExercisesIcon },

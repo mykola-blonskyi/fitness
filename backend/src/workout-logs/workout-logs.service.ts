@@ -4,7 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  lte,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../db/db.module';
 import * as schema from '../db/schema';
@@ -157,6 +167,32 @@ export class WorkoutLogsService {
         setRows.filter((set) => set.workoutLogId === row.workoutLog.id),
       ),
     );
+  }
+
+  async listInRange(
+    userId: string,
+    from: string,
+    to: string,
+  ): Promise<{ id: string; title: string; date: string }[]> {
+    return this.db
+      .select({
+        id: schema.workoutLogs.id,
+        title: schema.workoutLogs.title,
+        date: schema.dailyLogs.date,
+      })
+      .from(schema.workoutLogs)
+      .innerJoin(
+        schema.dailyLogs,
+        eq(schema.dailyLogs.id, schema.workoutLogs.dailyLogId),
+      )
+      .where(
+        and(
+          eq(schema.dailyLogs.userId, userId),
+          gte(schema.dailyLogs.date, from),
+          lte(schema.dailyLogs.date, to),
+        ),
+      )
+      .orderBy(asc(schema.workoutLogs.createdAt));
   }
 
   async findOne(userId: string, id: string): Promise<WorkoutLogResponse> {

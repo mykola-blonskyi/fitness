@@ -13,10 +13,12 @@ import { syncedSetWeight } from '@features/daily-log/offline';
 
 export function WeightForm({
   date,
+  isToday,
   dailyLog,
   defaultWeightUnit,
 }: {
   date: string;
+  isToday: boolean;
   dailyLog: DailyLog | null;
   defaultWeightUnit: WeightUnit;
 }) {
@@ -72,7 +74,7 @@ export function WeightForm({
       >
         <div className="flex flex-1 flex-col gap-1">
           <label htmlFor="weight" className="label">
-            {t('label')}
+            {t(isToday ? 'label' : 'labelDay')}
           </label>
           <div className="flex gap-2">
             <input
@@ -128,7 +130,7 @@ export function WeightForm({
             type="submit"
             className="text-sm text-muted underline hover:text-ink"
           >
-            {t('remove')}
+            {t(isToday ? 'remove' : 'removeDay')}
           </button>
         </form>
       )}

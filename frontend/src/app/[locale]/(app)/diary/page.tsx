@@ -12,7 +12,7 @@ import type {
 } from '@features/daily-log/actions';
 import type { DietResponse } from '@features/diet/actions';
 import { apiFetch, fetchOr404 } from '@libs/api-client';
-import { todayIso } from '@libs/date';
+import { isIsoDate, todayIso } from '@libs/date';
 import { WEIGHT_TREND_WINDOWS } from '@shared/constants/daily-log';
 import type { TrainingProgram } from '@shared/types/training-program';
 import type { UserProfile } from '@shared/types/user';
@@ -96,13 +96,15 @@ export default async function DiaryPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; date?: string }>;
 }) {
   const { locale } = await params;
-  const { days: daysParam } = await searchParams;
+  const { days: daysParam, date: dateParam } = await searchParams;
   const windowDays = parseWindow(daysParam);
-  const date = todayIso();
-  const windowStart = windowStartIso(date, windowDays);
+  const today = todayIso();
+  const date = isIsoDate(dateParam) ? dateParam : today;
+  const isToday = date === today;
+  const windowStart = windowStartIso(today, windowDays);
 
   const t = await getTranslations('Diary');
   const format = await getFormatter();
@@ -137,7 +139,9 @@ export default async function DiaryPage({
     <Page narrow>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <span className="kicker">{t('kicker')}</span>
+          <span className="kicker">
+            {isToday ? t('kicker') : t('kickerDay')}
+          </span>
           <h1 className="text-3xl font-extrabold md:text-[40px] md:leading-none">
             {format.dateTime(new Date(date + 'T00:00:00Z'), {
               weekday: 'long',
@@ -151,137 +155,144 @@ export default async function DiaryPage({
       <section className="card p-4">
         <WeightForm
           date={date}
+          isToday={isToday}
           dailyLog={dailyLog}
           defaultWeightUnit={profile.defaultWeightUnit}
         />
       </section>
 
-      <section className="flex flex-col">
-        <Entry
-          label={t('timeline.morning')}
-          icon={<ScaleIcon />}
-          state={dailyLog?.weight != null ? 'done' : 'todo'}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <b className="shrink-0 font-display text-[15px] font-bold">
-              {t('timeline.weighIn')}
-            </b>
-            <span className="text-right text-xs text-muted">
-              {dailyLog?.weight != null
-                ? `${dailyLog.weight} ${dailyLog.weightUnit}`
-                : t('timeline.weighInHint')}
-            </span>
-          </div>
-        </Entry>
+      {isToday && (
+        <section className="flex flex-col">
+          <Entry
+            label={t('timeline.morning')}
+            icon={<ScaleIcon />}
+            state={dailyLog?.weight != null ? 'done' : 'todo'}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <b className="shrink-0 font-display text-[15px] font-bold">
+                {t('timeline.weighIn')}
+              </b>
+              <span className="text-right text-xs text-muted">
+                {dailyLog?.weight != null
+                  ? `${dailyLog.weight} ${dailyLog.weightUnit}`
+                  : t('timeline.weighInHint')}
+              </span>
+            </div>
+          </Entry>
 
-        {meals.map((meal) => {
-          const calories = meal.items.reduce(
-            (sum, item) => sum + item.calories,
-            0,
-          );
-          return (
-            <Entry
-              key={meal.position}
-              label={t('timeline.meal', { position: meal.position })}
-              icon={<FoodIcon />}
-              state="todo"
-            >
+          {meals.map((meal) => {
+            const calories = meal.items.reduce(
+              (sum, item) => sum + item.calories,
+              0,
+            );
+            return (
+              <Entry
+                key={meal.position}
+                label={t('timeline.meal', { position: meal.position })}
+                icon={<FoodIcon />}
+                state="todo"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <b className="font-display text-[15px] font-bold">
+                    {t('timeline.meal', { position: meal.position })} ·{' '}
+                    {t('timeline.calories', { value: Math.round(calories) })}
+                  </b>
+                  <Link href={`/${locale}/diet`} className="btn-ghost btn-sm">
+                    {t('timeline.edit')}
+                  </Link>
+                </div>
+                {meal.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 border-t border-line-soft pt-2 text-[13px]"
+                  >
+                    <span className="min-w-0 truncate">
+                      {item.foodItem.name}
+                    </span>
+                    <span className="whitespace-nowrap text-muted">
+                      {t('timeline.itemSummary', {
+                        weight: item.weightGrams,
+                        calories: Math.round(item.calories),
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </Entry>
+            );
+          })}
+          {!diet && (
+            <Entry label={t('timeline.meals')} icon={<FoodIcon />} state="todo">
               <div className="flex items-center justify-between gap-3">
                 <b className="font-display text-[15px] font-bold">
-                  {t('timeline.meal', { position: meal.position })} ·{' '}
-                  {t('timeline.calories', { value: Math.round(calories) })}
+                  {t('timeline.meals')}
                 </b>
                 <Link href={`/${locale}/diet`} className="btn-ghost btn-sm">
-                  {t('timeline.edit')}
+                  {t('timeline.openDiet')}
                 </Link>
               </div>
-              {meal.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 border-t border-line-soft pt-2 text-[13px]"
-                >
-                  <span className="min-w-0 truncate">{item.foodItem.name}</span>
-                  <span className="whitespace-nowrap text-muted">
-                    {t('timeline.itemSummary', {
-                      weight: item.weightGrams,
-                      calories: Math.round(item.calories),
-                    })}
-                  </span>
-                </div>
-              ))}
+              <span className="text-xs text-muted">{t('timeline.noDiet')}</span>
             </Entry>
-          );
-        })}
-        {!diet && (
-          <Entry label={t('timeline.meals')} icon={<FoodIcon />} state="todo">
+          )}
+
+          <Entry
+            label={t('timeline.evening')}
+            icon={<TrainingIcon />}
+            state={todayWorkout ? 'done' : activeProgram ? 'now' : 'todo'}
+          >
             <div className="flex items-center justify-between gap-3">
               <b className="font-display text-[15px] font-bold">
-                {t('timeline.meals')}
+                {todayWorkout
+                  ? todayWorkout.title
+                  : activeProgram
+                    ? t('timeline.workoutWith', {
+                        program: activeProgram.title,
+                      })
+                    : t('timeline.workout')}
               </b>
-              <Link href={`/${locale}/diet`} className="btn-ghost btn-sm">
-                {t('timeline.openDiet')}
+              <Link
+                href={
+                  todayWorkout
+                    ? `/${locale}/workouts/${todayWorkout.id}`
+                    : `/${locale}/workouts`
+                }
+                className="btn-inverse btn-sm"
+              >
+                {todayWorkout
+                  ? t('timeline.continueWorkout')
+                  : t('timeline.startWorkout')}
+                <ArrowIcon className="size-4" />
               </Link>
             </div>
-            <span className="text-xs text-muted">{t('timeline.noDiet')}</span>
-          </Entry>
-        )}
-
-        <Entry
-          label={t('timeline.evening')}
-          icon={<TrainingIcon />}
-          state={todayWorkout ? 'done' : activeProgram ? 'now' : 'todo'}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <b className="font-display text-[15px] font-bold">
-              {todayWorkout
-                ? todayWorkout.title
-                : activeProgram
-                  ? t('timeline.workoutWith', { program: activeProgram.title })
-                  : t('timeline.workout')}
-            </b>
-            <Link
-              href={
-                todayWorkout
-                  ? `/${locale}/workouts/${todayWorkout.id}`
-                  : `/${locale}/workouts`
-              }
-              className="btn-inverse btn-sm"
-            >
-              {todayWorkout
-                ? t('timeline.continueWorkout')
-                : t('timeline.startWorkout')}
-              <ArrowIcon className="size-4" />
-            </Link>
-          </div>
-          {todayWorkout && (
-            <span className="text-xs text-muted">
-              {t('timeline.setsLogged', { count: todayWorkout.sets.length })}
-            </span>
-          )}
-        </Entry>
-
-        {!profile.isDemo && (
-          <div className="last-entry">
-            <Entry
-              label={t('timeline.anytime')}
-              icon={<CameraIcon />}
-              state="todo"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <b className="font-display text-[15px] font-bold">
-                  {t('timeline.photo')}
-                </b>
-                <Link href={`/${locale}/photos`} className="btn-ghost btn-sm">
-                  {t('timeline.addPhoto')}
-                </Link>
-              </div>
+            {todayWorkout && (
               <span className="text-xs text-muted">
-                {t('timeline.photoHint')}
+                {t('timeline.setsLogged', { count: todayWorkout.sets.length })}
               </span>
-            </Entry>
-          </div>
-        )}
-      </section>
+            )}
+          </Entry>
+
+          {!profile.isDemo && (
+            <div className="last-entry">
+              <Entry
+                label={t('timeline.anytime')}
+                icon={<CameraIcon />}
+                state="todo"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <b className="font-display text-[15px] font-bold">
+                    {t('timeline.photo')}
+                  </b>
+                  <Link href={`/${locale}/photos`} className="btn-ghost btn-sm">
+                    {t('timeline.addPhoto')}
+                  </Link>
+                </div>
+                <span className="text-xs text-muted">
+                  {t('timeline.photoHint')}
+                </span>
+              </Entry>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="card flex w-full flex-col gap-4 p-4">
         <WeightTrend windowDays={windowDays} locale={locale} />
@@ -289,7 +300,7 @@ export default async function DiaryPage({
           points={trend.points}
           unit={trend.unit}
           windowStart={windowStart}
-          windowEnd={date}
+          windowEnd={today}
           windowDays={windowDays}
         />
       </section>
