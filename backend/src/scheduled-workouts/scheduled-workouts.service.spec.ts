@@ -4,6 +4,8 @@ import {
   NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
+import { getTableName, type SQL, type Table } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import * as schema from '../db/schema';
 import { todayIso } from '../shared/date';
 import { TrainingProgramsService } from '../training-programs/training-programs.service';
@@ -29,13 +31,16 @@ const program = {
 };
 
 // Every query builder chain resolves to the rows given for the table its
-// .from() names, so the real TrainingProgramsService rule runs unmocked.
+// .from() names, so the real TrainingProgramsService rule runs unmocked. The
+// chain cannot evaluate a where, so each one is kept for rendering to SQL.
+type Rows = unknown[] | ((fields: object) => unknown[]);
+
 function fakeDb({
   ownedProgram,
   rows = new Map(),
 }: {
   ownedProgram?: typeof program;
-  rows?: Map<unknown, unknown[]>;
+  rows?: Map<unknown, Rows>;
 }) {
   const writes: {
     op: string;
@@ -43,20 +48,33 @@ function fakeDb({
     values?: unknown;
     onConflictSet?: unknown;
   }[] = [];
+  const wheres: { table: unknown; where: SQL }[] = [];
   const chainFor = (
     table?: unknown,
     write?: (typeof writes)[number],
+    fields: object = {},
   ): unknown =>
     new Proxy(
       {},
       {
         get: (_, prop) => {
           if (prop === 'then') {
-            const result = Promise.resolve(rows.get(table) ?? []);
+            const tableRows = rows.get(table) ?? [];
+            const result = Promise.resolve(
+              typeof tableRows === 'function' ? tableRows(fields) : tableRows,
+            );
             return (...args: Parameters<typeof result.then>) =>
               result.then(...args);
           }
-          if (prop === 'from') return (from: unknown) => chainFor(from);
+          if (prop === 'from') {
+            return (from: unknown) => chainFor(from, undefined, fields);
+          }
+          if (prop === 'where') {
+            return (where: SQL) => {
+              wheres.push({ table: write ? write.table : table, where });
+              return chainFor(table, write, fields);
+            };
+          }
           if (prop === 'returning') {
             return () => Promise.resolve([{ id: 'returned' }]);
           }
@@ -72,7 +90,7 @@ function fakeDb({
               return chainFor(table, write);
             };
           }
-          return () => chainFor(table, write);
+          return () => chainFor(table, write, fields);
         },
       },
     );
@@ -84,7 +102,8 @@ function fakeDb({
     });
   const db = {
     writes,
-    select: jest.fn(() => chainFor()),
+    wheres,
+    select: jest.fn((fields: object) => chainFor(undefined, undefined, fields)),
     insert: writeOf('insert'),
     update: writeOf('update'),
     delete: writeOf('delete'),
@@ -97,6 +116,28 @@ function fakeDb({
   return Object.assign(db, {
     transaction: jest.fn((run: (tx: typeof db) => Promise<void>) => run(db)),
   });
+}
+
+const dialect = new PgDialect();
+function userIdOf(where: SQL, table: Table) {
+  const { sql, params } = dialect.sqlToQuery(where);
+  const match = new RegExp(
+    `"${getTableName(table)}"\\."user_id" = \\$(\\d+)`,
+  ).exec(sql);
+  return match ? params[Number(match[1]) - 1] : undefined;
+}
+
+function userIdFilter(db: ReturnType<typeof fakeDb>, table: Table) {
+  return db.wheres
+    .filter((entry) => entry.table === table)
+    .map(({ where }) => userIdOf(where, table));
+}
+
+function programOwner(db: ReturnType<typeof fakeDb>) {
+  const [[{ where }]] = db.query.trainingPrograms.findFirst.mock.calls as [
+    [{ where: SQL }],
+  ];
+  return userIdOf(where, schema.trainingPrograms);
 }
 
 function buildService(db: ReturnType<typeof fakeDb>) {
@@ -136,11 +177,12 @@ describe('ScheduledWorkoutsService.create', () => {
     expect(db.insert).not.toHaveBeenCalled();
   });
 
-  it("rejects another user's program as not found", async () => {
+  it("looks the program up among the caller's own, and rejects a missing one as not found", async () => {
     const db = fakeDb({ rows: active });
     await expect(
       buildService(db).create('user-1', tomorrow, program.id),
     ).rejects.toThrow(NotFoundException);
+    expect(programOwner(db)).toBe('user-1');
     expect(db.insert).not.toHaveBeenCalled();
   });
 
@@ -179,22 +221,31 @@ describe('ScheduledWorkoutsService.remove', () => {
     expect(db.delete).not.toHaveBeenCalled();
   });
 
-  it("rejects removing another user's one-off as not found", async () => {
+  it("looks the one-off up among the caller's own, and rejects a missing one as not found", async () => {
     const db = fakeDb({});
     await expect(
       buildService(db).remove('user-1', 'one-off-1'),
     ).rejects.toThrow(NotFoundException);
+    expect(userIdFilter(db, schema.oneOffScheduledWorkouts)).toEqual([
+      'user-1',
+    ]);
     expect(db.delete).not.toHaveBeenCalled();
   });
 });
 
 describe('ScheduledWorkoutsService.createSchedule', () => {
-  const withActive = (running = 0) =>
+  const withActive = (
+    running = 0,
+    existing: { id: string; startDate: string; endDate: string | null }[] = [],
+  ) =>
     fakeDb({
       ownedProgram: program,
-      rows: new Map<unknown, unknown[]>([
+      rows: new Map<unknown, Rows>([
         ...active,
-        [schema.workoutSchedules, [{ running }]],
+        [
+          schema.workoutSchedules,
+          (fields) => ('running' in fields ? [{ running }] : existing),
+        ],
       ]),
     });
   const schedule = (startDate: string, endDate: string | null = null) => ({
@@ -246,11 +297,12 @@ describe('ScheduledWorkoutsService.createSchedule', () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("rejects another user's program as not found", async () => {
+  it("looks the program up among the caller's own, and rejects a missing one as not found", async () => {
     const db = fakeDb({ rows: active });
     await expect(
       buildService(db).createSchedule('user-1', schedule(tomorrow)),
     ).rejects.toThrow(NotFoundException);
+    expect(programOwner(db)).toBe('user-1');
     expect(db.writes).toEqual([]);
   });
 
@@ -261,21 +313,76 @@ describe('ScheduledWorkoutsService.createSchedule', () => {
     ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
     expect(db.writes).toEqual([]);
   });
+
+  it('rejects a schedule whose dates overlap another schedule of the same program, whatever its weekdays', async () => {
+    const db = withActive(1, [
+      { id: 'mon-wed', startDate: today, endDate: nextMonth },
+    ]);
+    await expect(
+      buildService(db).createSchedule('user-1', {
+        ...schedule(tomorrow, shift(60)),
+        weekdays: [2],
+      }),
+    ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+    expect(db.writes).toEqual([]);
+  });
+
+  it('accepts a schedule that starts the day after the other one ends', async () => {
+    const db = withActive(1, [
+      { id: 'current-block', startDate: today, endDate: nextMonth },
+    ]);
+    await buildService(db).createSchedule('user-1', schedule(shift(31)));
+    expect(db.writes).toHaveLength(1);
+  });
+
+  it('rejects any later schedule while one has no end date', async () => {
+    const db = withActive(1, [
+      { id: 'open-ended', startDate: today, endDate: null },
+    ]);
+    await expect(
+      buildService(db).createSchedule(
+        'user-1',
+        schedule(shift(365), shift(400)),
+      ),
+    ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+    expect(db.writes).toEqual([]);
+  });
+
+  it("compares only with the caller's schedules of the same program, so another program never conflicts", async () => {
+    const db = withActive();
+    await buildService(db).createSchedule('user-1', schedule(tomorrow));
+    const overlapRead = db.wheres.find(
+      ({ table, where }) =>
+        table === schema.workoutSchedules &&
+        dialect.sqlToQuery(where).sql.includes('training_program_id'),
+    );
+    expect(dialect.sqlToQuery(overlapRead!.where)).toMatchObject({
+      sql: '("workout_schedules"."user_id" = $1 and "workout_schedules"."training_program_id" = $2)',
+      params: ['user-1', program.id],
+    });
+  });
 });
 
 describe('ScheduledWorkoutsService.updateSchedule', () => {
-  const withSchedule = (startDate: string, endDate: string | null = null) =>
+  // findSchedule reads the first row; the rest are its program's other schedules.
+  const withSchedule = (
+    startDate: string,
+    endDate: string | null = null,
+    others: { id: string; startDate: string; endDate: string | null }[] = [],
+  ) =>
     fakeDb({
       rows: new Map([
         [
           schema.workoutSchedules,
           [
             {
+              id: 'schedule-1',
               trainingProgramId: program.id,
               weekdays: [1, 3],
               startDate,
               endDate,
             },
+            ...others,
           ],
         ],
       ]),
@@ -371,7 +478,31 @@ describe('ScheduledWorkoutsService.updateSchedule', () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("rejects another user's schedule as not found", async () => {
+  it('splits a started schedule on new weekdays even when the next schedule of the program follows it', async () => {
+    const db = withSchedule(lastMonth, nextMonth, [
+      { id: 'next-block', startDate: shift(31), endDate: null },
+    ]);
+    await buildService(db).updateSchedule('user-1', 'schedule-1', {
+      weekdays: [2],
+      endDate: nextMonth,
+    });
+    expect(db.writes.map(({ op }) => op)).toEqual(['update', 'insert']);
+  });
+
+  it('rejects extending the end date into the next schedule of the program', async () => {
+    const db = withSchedule(lastMonth, nextMonth, [
+      { id: 'next-block', startDate: shift(31), endDate: null },
+    ]);
+    await expect(
+      buildService(db).updateSchedule('user-1', 'schedule-1', {
+        weekdays: [1, 3],
+        endDate: shift(45),
+      }),
+    ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+    expect(db.writes).toEqual([]);
+  });
+
+  it("looks the schedule up among the caller's own, and rejects a missing one as not found", async () => {
     const db = fakeDb({});
     await expect(
       buildService(db).updateSchedule('user-1', 'schedule-1', {
@@ -379,6 +510,7 @@ describe('ScheduledWorkoutsService.updateSchedule', () => {
         endDate: null,
       }),
     ).rejects.toThrow(NotFoundException);
+    expect(userIdFilter(db, schema.workoutSchedules)).toEqual(['user-1']);
     expect(db.writes).toEqual([]);
   });
 });
@@ -427,11 +559,12 @@ describe('ScheduledWorkoutsService.removeSchedule', () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("rejects another user's schedule as not found", async () => {
+  it("looks the schedule up among the caller's own, and rejects a missing one as not found", async () => {
     const db = fakeDb({});
     await expect(
       buildService(db).removeSchedule('user-1', 'schedule-1'),
     ).rejects.toThrow(NotFoundException);
+    expect(userIdFilter(db, schema.workoutSchedules)).toEqual(['user-1']);
     expect(db.writes).toEqual([]);
   });
 });
@@ -486,12 +619,17 @@ describe('ScheduledWorkoutsService.skip', () => {
     expect(db.writes).toEqual([]);
   });
 
-  it("rejects another user's program as not found", async () => {
+  it("finds the Scheduled Workout and counts upcoming skips only among the caller's own", async () => {
     const db = withOneOff(tomorrow);
-    await expect(
-      buildService(db).skip('user-1', tomorrow, 'program-of-user-2', null),
-    ).rejects.toThrow(NotFoundException);
-    expect(db.writes).toEqual([]);
+    await buildService(db).skip('user-1', tomorrow, program.id, null);
+    expect(userIdFilter(db, schema.oneOffScheduledWorkouts)).toEqual([
+      'user-1',
+    ]);
+    expect(userIdFilter(db, schema.workoutSchedules)).toEqual(['user-1']);
+    expect(userIdFilter(db, schema.scheduledWorkoutSkips)).toEqual([
+      'user-1',
+      'user-1',
+    ]);
   });
 
   it('rejects skipping past the per-user limit of upcoming skips', async () => {
@@ -518,11 +656,12 @@ describe('ScheduledWorkoutsService.skip', () => {
 });
 
 describe('ScheduledWorkoutsService.unskip', () => {
-  it('removes the skip', async () => {
+  it("removes the caller's own skip", async () => {
     const db = fakeDb({});
     await buildService(db).unskip('user-1', tomorrow, program.id);
     expect(db.writes).toEqual([
       { op: 'delete', table: schema.scheduledWorkoutSkips },
     ]);
+    expect(userIdFilter(db, schema.scheduledWorkoutSkips)).toEqual(['user-1']);
   });
 });

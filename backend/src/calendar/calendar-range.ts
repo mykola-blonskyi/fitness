@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 
 export const MAX_RANGE_DAYS = 42;
 
+const MIN_DATE = '1900-01-01';
+const MAX_DATE = '2999-12-31';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
 
@@ -14,6 +16,11 @@ function parseDay(value: string, name: string): number {
   ) {
     throw new BadRequestException(
       `${name} must be a date in YYYY-MM-DD format`,
+    );
+  }
+  if (value < MIN_DATE || value > MAX_DATE) {
+    throw new BadRequestException(
+      `${name} must be between ${MIN_DATE} and ${MAX_DATE}`,
     );
   }
   return time;

@@ -9,13 +9,13 @@ import type {
   WorkoutSchedule,
 } from '@shared/types/calendar';
 import { useOnlineStatus } from '@shared/offline/useOnlineStatus';
-import { startScheduledWorkout } from '@features/calendar/start-scheduled-workout';
 import {
   createWorkoutSchedule,
   deleteWorkoutSchedule,
   removeScheduledWorkout,
   scheduleWorkout,
   skipScheduledWorkout,
+  startScheduledWorkout,
   unskipScheduledWorkout,
   updateWorkoutSchedule,
 } from '@features/calendar/actions';
@@ -35,17 +35,19 @@ export interface ActiveProgram {
 export function DayPlan({
   day,
   today,
+  firstDay,
   locale,
   activePrograms,
 }: {
   day: CalendarDay;
   today: string;
+  firstDay: number;
   locale: string;
   activePrograms: ActiveProgram[];
 }) {
   const t = useTranslations('Calendar.plan');
   const format = useFormatter();
-  const weekdayNames = useWeekdayNames(locale);
+  const weekdayNames = useWeekdayNames(firstDay);
   const isOnline = useOnlineStatus();
   const selectId = useId();
   const [pending, setPending] = useState(false);
@@ -79,9 +81,11 @@ export function DayPlan({
   }
 
   function start(scheduled: ScheduledWorkout) {
-    void run(() =>
-      startScheduledWorkout(locale, day.date, scheduled.trainingProgramId),
-    );
+    void run(async () => {
+      if (await startScheduledWorkout(locale, scheduled.trainingProgramId)) {
+        setError(t('failed'));
+      }
+    });
   }
 
   function repeatSummary(schedule: WorkoutSchedule) {
@@ -117,11 +121,15 @@ export function DayPlan({
       return;
     }
     void run(async () => {
-      await createWorkoutSchedule({
+      const result = await createWorkoutSchedule({
         trainingProgramId,
         startDate: day.date,
         ...fields,
       });
+      if (result?.overlaps) {
+        setError(t('scheduleOverlap'));
+        return;
+      }
       setRepeat(false);
     });
   }
@@ -137,7 +145,11 @@ export function DayPlan({
       return;
     }
     void run(async () => {
-      await updateWorkoutSchedule(schedule.id, fields);
+      const result = await updateWorkoutSchedule(schedule.id, fields);
+      if (result?.overlaps) {
+        setError(t('scheduleOverlap'));
+        return;
+      }
       setEditing(null);
     });
   }
@@ -281,7 +293,7 @@ export function DayPlan({
                         schedule={scheduled.schedule}
                         title={scheduled.title}
                         today={today}
-                        locale={locale}
+                        firstDay={firstDay}
                         disabled={disabled}
                         onSubmit={onEditSchedule}
                         onDelete={(schedule) =>
@@ -333,7 +345,7 @@ export function DayPlan({
               </label>
               {repeat && (
                 <WorkoutScheduleFields
-                  locale={locale}
+                  firstDay={firstDay}
                   weekdays={[isoWeekday(day.date)]}
                   endDate={null}
                   minEndDate={day.date}
@@ -382,7 +394,7 @@ function EditScheduleForm({
   schedule,
   title,
   today,
-  locale,
+  firstDay,
   disabled,
   onSubmit,
   onDelete,
@@ -391,7 +403,7 @@ function EditScheduleForm({
   schedule: WorkoutSchedule;
   title: string;
   today: string;
-  locale: string;
+  firstDay: number;
   disabled: boolean;
   onSubmit: (
     event: FormEvent<HTMLFormElement>,
@@ -409,7 +421,7 @@ function EditScheduleForm({
       className="flex flex-col gap-3 rounded-ctl border border-line-soft bg-surface-2 p-3"
     >
       <WorkoutScheduleFields
-        locale={locale}
+        firstDay={firstDay}
         weekdays={schedule.weekdays}
         endDate={schedule.endDate}
         minEndDate={schedule.startDate > today ? schedule.startDate : today}

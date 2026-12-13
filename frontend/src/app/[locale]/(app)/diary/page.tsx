@@ -102,7 +102,7 @@ export default async function DiaryPage({
   const { days: daysParam, date: dateParam } = await searchParams;
   const windowDays = parseWindow(daysParam);
   const today = todayIso();
-  const date = isIsoDate(dateParam) ? dateParam : today;
+  const date = isIsoDate(dateParam) && dateParam <= today ? dateParam : today;
   const isToday = date === today;
   const windowStart = windowStartIso(today, windowDays);
 

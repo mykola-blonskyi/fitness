@@ -1014,6 +1014,7 @@
       "weekdays": "Días de la semana",
       "endDate": "Fecha de fin (opcional)",
       "pickWeekday": "Elige al menos un día de la semana.",
+      "scheduleOverlap": "Este programa ya se repite en ese periodo. Edita su horario.",
       "repeats": "Se repite: {weekdays}",
       "repeatsUntil": "Se repite: {weekdays}, hasta el {date}",
       "editSchedule": "Editar horario",

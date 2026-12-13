@@ -40,12 +40,14 @@ function PanelLink({
 export function DayPanel({
   day,
   today,
+  firstDay,
   locale,
   activePrograms,
   onClose,
 }: {
   day: CalendarDay | null;
   today: string;
+  firstDay: number;
   locale: string;
   activePrograms: ActiveProgram[];
   onClose: () => void;
@@ -153,6 +155,7 @@ export function DayPanel({
           <DayPlan
             day={day}
             today={today}
+            firstDay={firstDay}
             locale={locale}
             activePrograms={activePrograms}
           />

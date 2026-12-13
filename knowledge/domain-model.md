@@ -14,6 +14,8 @@ erDiagram
   users ||--o{ diet_preferences : sets
   users ||--o{ photo_sessions : owns
   users ||--o{ one_off_scheduled_workouts : plans
+  users ||--o{ workout_schedules : plans
+  users ||--o{ scheduled_workout_skips : records
 
   daily_logs ||--o{ workout_logs : anchors
   daily_logs ||--o{ progress_photos : anchors
@@ -24,6 +26,8 @@ erDiagram
   workout_logs ||--o{ workout_sets : records
   workout_logs }o--o| training_programs : copied_from
   one_off_scheduled_workouts }o--|| training_programs : schedules
+  workout_schedules }o--|| training_programs : repeats
+  scheduled_workout_skips }o--|| training_programs : skips
   workout_sets }o--|| exercises : names
   exercises ||--o{ exercise_translations : localized_by
 

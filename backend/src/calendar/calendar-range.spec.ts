@@ -31,6 +31,19 @@ describe('daysInRange', () => {
     );
   });
 
+  it('accepts the first day of 1900 and the last day of 2999', () => {
+    expect(daysInRange('1900-01-01', '1900-01-01')).toEqual(['1900-01-01']);
+    expect(daysInRange('2999-12-31', '2999-12-31')).toEqual(['2999-12-31']);
+  });
+
+  it.each([
+    ['0000-01-01', '0000-01-02'],
+    ['1899-12-31', '1900-01-01'],
+    ['2999-12-31', '3000-01-01'],
+  ])('rejects %s..%s as outside the years 1900 to 2999', (from, to) => {
+    expect(() => daysInRange(from, to)).toThrow(BadRequestException);
+  });
+
   it.each([
     ['2026-02-30', '2026-03-01'],
     ['2026-12-1', '2026-12-31'],

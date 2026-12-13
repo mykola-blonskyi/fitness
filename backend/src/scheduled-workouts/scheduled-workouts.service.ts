@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Inject,
@@ -226,6 +227,11 @@ export class ScheduledWorkoutsService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+    await this.assertNoOverlap(userId, {
+      trainingProgramId,
+      startDate,
+      endDate,
+    });
 
     await this.db.insert(schema.workoutSchedules).values({
       userId,
@@ -262,7 +268,17 @@ export class ScheduledWorkoutsService {
 
     const days = sortedWeekdays(weekdays);
     const sameWeekdays = days.join() === schedule.weekdays.join();
-    if (schedule.startDate >= today || sameWeekdays) {
+    const inPlace = schedule.startDate >= today || sameWeekdays;
+    await this.assertNoOverlap(
+      userId,
+      {
+        trainingProgramId: schedule.trainingProgramId,
+        startDate: inPlace ? schedule.startDate : today,
+        endDate,
+      },
+      id,
+    );
+    if (inPlace) {
       await this.db
         .update(schema.workoutSchedules)
         .set({ weekdays: days, endDate })
@@ -385,6 +401,41 @@ export class ScheduledWorkoutsService {
     return new Set(
       [...schedules, ...oneOffs].map((row) => row.trainingProgramId),
     );
+  }
+
+  private async assertNoOverlap(
+    userId: string,
+    {
+      trainingProgramId,
+      startDate,
+      endDate,
+    }: { trainingProgramId: string; startDate: string; endDate: string | null },
+    exceptId: string | null = null,
+  ): Promise<void> {
+    const schedules = await this.db
+      .select({
+        id: schema.workoutSchedules.id,
+        startDate: schema.workoutSchedules.startDate,
+        endDate: schema.workoutSchedules.endDate,
+      })
+      .from(schema.workoutSchedules)
+      .where(
+        and(
+          eq(schema.workoutSchedules.userId, userId),
+          eq(schema.workoutSchedules.trainingProgramId, trainingProgramId),
+        ),
+      );
+    const overlaps = schedules.some(
+      (other) =>
+        other.id !== exceptId &&
+        (endDate === null || other.startDate <= endDate) &&
+        (other.endDate === null || startDate <= other.endDate),
+    );
+    if (overlaps) {
+      throw new ConflictException(
+        'This Training Program already repeats in that period',
+      );
+    }
   }
 
   private async findSchedule(userId: string, id: string) {

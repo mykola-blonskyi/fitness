@@ -2,9 +2,36 @@
 
 import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
-import { apiFetch } from '@libs/api-client';
+import { ApiError, apiFetch } from '@libs/api-client';
+import { todayIso } from '@libs/date';
+import {
+  startWorkoutLog,
+  type StartWorkoutLogState,
+} from '@features/workout-logs/actions';
 
 const CALENDAR_PAGE = '/[locale]/calendar';
+
+// A successful start redirects to the new Workout Log; only a failure returns.
+export async function startScheduledWorkout(
+  locale: string,
+  trainingProgramId: string,
+): Promise<StartWorkoutLogState | undefined> {
+  return startWorkoutLog(locale, todayIso(), { trainingProgramId });
+}
+
+async function overlapsAnotherSchedule(
+  write: Promise<void>,
+): Promise<{ overlaps: true } | undefined> {
+  try {
+    await write;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      return { overlaps: true };
+    }
+    throw err;
+  }
+  revalidatePath(CALENDAR_PAGE, 'page');
+}
 
 export async function scheduleWorkout(
   date: string,
@@ -39,34 +66,34 @@ export async function createWorkoutSchedule(schedule: {
   weekdays: number[];
   startDate: string;
   endDate: string | null;
-}): Promise<void> {
+}): Promise<{ overlaps: true } | undefined> {
   return Sentry.withServerActionInstrumentation(
     'createWorkoutSchedule',
     {},
-    async () => {
-      await apiFetch<void>('/workout-schedules', {
-        method: 'POST',
-        body: JSON.stringify(schedule),
-      });
-      revalidatePath(CALENDAR_PAGE, 'page');
-    },
+    () =>
+      overlapsAnotherSchedule(
+        apiFetch<void>('/workout-schedules', {
+          method: 'POST',
+          body: JSON.stringify(schedule),
+        }),
+      ),
   );
 }
 
 export async function updateWorkoutSchedule(
   id: string,
   change: { weekdays: number[]; endDate: string | null },
-): Promise<void> {
+): Promise<{ overlaps: true } | undefined> {
   return Sentry.withServerActionInstrumentation(
     'updateWorkoutSchedule',
     {},
-    async () => {
-      await apiFetch<void>(`/workout-schedules/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(change),
-      });
-      revalidatePath(CALENDAR_PAGE, 'page');
-    },
+    () =>
+      overlapsAnotherSchedule(
+        apiFetch<void>(`/workout-schedules/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(change),
+        }),
+      ),
   );
 }
 

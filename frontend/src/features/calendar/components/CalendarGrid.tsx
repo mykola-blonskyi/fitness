@@ -11,6 +11,7 @@ export function CalendarGrid({
   weeks,
   days,
   today,
+  firstDay,
   month,
   locale,
   activePrograms,
@@ -18,6 +19,7 @@ export function CalendarGrid({
   weeks: string[][];
   days: CalendarDay[];
   today: string;
+  firstDay: number;
   // The visible month as YYYY-MM; null in week view, where no day is outside.
   month: string | null;
   locale: string;
@@ -60,6 +62,7 @@ export function CalendarGrid({
       <DayPanel
         day={selected === null ? null : byDate.get(selected)!}
         today={today}
+        firstDay={firstDay}
         locale={locale}
         activePrograms={activePrograms}
         onClose={() => setSelected(null)}

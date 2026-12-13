@@ -553,7 +553,6 @@ export default async function Home({
       <section className="grid grid-cols-2 gap-3 md:grid-cols-6 md:gap-4 md:[grid-auto-rows:minmax(120px,auto)] xl:grid-cols-12">
         <TodayPlan
           scheduledWorkouts={todayPlan.scheduledWorkouts}
-          today={today}
           locale={locale}
           className={SPAN.today}
         />

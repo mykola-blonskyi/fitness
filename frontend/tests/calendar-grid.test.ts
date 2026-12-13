@@ -109,4 +109,15 @@ describe('parseCalendarParams', () => {
       anchor: '2026-12-13',
     });
   });
+
+  it('accepts dates from 1900 to 2999 and falls back to today outside them', () => {
+    for (const date of ['1900-01-01', '2999-12-31']) {
+      expect(parseCalendarParams({ date }, '2026-12-13').anchor).toBe(date);
+    }
+    for (const date of ['0000-01-01', '1899-12-31', '3000-01-01']) {
+      expect(parseCalendarParams({ date }, '2026-12-13').anchor).toBe(
+        '2026-12-13',
+      );
+    }
+  });
 });

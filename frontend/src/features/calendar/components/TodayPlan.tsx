@@ -5,16 +5,14 @@ import { useTranslations } from 'next-intl';
 import type { ScheduledWorkout } from '@shared/types/calendar';
 import { useOnlineStatus } from '@shared/offline/useOnlineStatus';
 import { CalendarIcon } from '@shared/ui/icons';
-import { startScheduledWorkout } from '@features/calendar/start-scheduled-workout';
+import { startScheduledWorkout } from '@features/calendar/actions';
 
 export function TodayPlan({
   scheduledWorkouts,
-  today,
   locale,
   className,
 }: {
   scheduledWorkouts: ScheduledWorkout[];
-  today: string;
   locale: string;
   className: string;
 }) {
@@ -32,7 +30,9 @@ export function TodayPlan({
     setError(null);
     setPending(true);
     try {
-      await startScheduledWorkout(locale, today, trainingProgramId);
+      if (await startScheduledWorkout(locale, trainingProgramId)) {
+        setError(t('failed'));
+      }
     } catch {
       setError(t('failed'));
     } finally {
