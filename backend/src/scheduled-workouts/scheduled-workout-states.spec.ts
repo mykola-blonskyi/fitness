@@ -17,6 +17,7 @@ function statesOn(
     dates: [date],
     today,
     oneOffs,
+    schedules: [],
     workoutLogs,
   })[date].map(({ title, state }) => ({ title, state }));
 }
@@ -98,6 +99,7 @@ describe('resolveScheduledWorkouts', () => {
       dates: ['2026-12-12', today, '2026-12-14'],
       today,
       oneOffs: [oneOff(push, today)],
+      schedules: [],
       workoutLogs: [],
     });
     expect(days).toEqual({
@@ -108,9 +110,146 @@ describe('resolveScheduledWorkouts', () => {
           title: 'Push day',
           state: 'planned',
           oneOffId: `push-${today}`,
+          schedule: null,
         },
       ],
       '2026-12-14': [],
     });
+  });
+});
+
+describe('resolveScheduledWorkouts with Workout Schedules', () => {
+  // 2026-12-28 is a Monday.
+  const monWed = {
+    id: 'mon-wed',
+    ...push,
+    weekdays: [1, 3],
+    startDate: '2026-12-28',
+    endDate: null as string | null,
+  };
+
+  function scheduledDates(
+    dates: string[],
+    schedules: (typeof monWed)[],
+    oneOffs: ReturnType<typeof oneOff>[] = [],
+  ) {
+    const days = resolveScheduledWorkouts({
+      dates,
+      today,
+      oneOffs,
+      schedules,
+      workoutLogs: [],
+    });
+    return dates.filter((date) => days[date].length > 0);
+  }
+
+  const lastWeekOfDecember = [
+    '2026-12-27',
+    '2026-12-28',
+    '2026-12-29',
+    '2026-12-30',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-03',
+    '2027-01-04',
+    '2027-01-05',
+    '2027-01-06',
+  ];
+
+  it('falls on each of its weekdays, across a month and year boundary', () => {
+    expect(scheduledDates(lastWeekOfDecember, [monWed])).toEqual([
+      '2026-12-28',
+      '2026-12-30',
+      '2027-01-04',
+      '2027-01-06',
+    ]);
+  });
+
+  it('includes both its start and its end date', () => {
+    expect(
+      scheduledDates(lastWeekOfDecember, [
+        { ...monWed, startDate: '2026-12-30', endDate: '2027-01-04' },
+      ]),
+    ).toEqual(['2026-12-30', '2027-01-04']);
+  });
+
+  it('stops after a mid-range end date and keeps its states before it', () => {
+    const days = resolveScheduledWorkouts({
+      dates: ['2026-12-07', '2026-12-09', '2026-12-14', '2026-12-16'],
+      today,
+      oneOffs: [],
+      schedules: [
+        { ...monWed, startDate: '2026-11-30', endDate: '2026-12-12' },
+      ],
+      workoutLogs: [{ trainingProgramId: 'push', date: '2026-12-07' }],
+    });
+    expect(
+      Object.values(days).map((day) => day.map(({ state }) => state)),
+    ).toEqual([['completed'], ['missed'], [], []]);
+  });
+
+  it('produces nothing before it starts', () => {
+    expect(
+      scheduledDates(
+        ['2026-12-14', '2026-12-16', '2026-12-21', '2026-12-23'],
+        [monWed],
+      ),
+    ).toEqual([]);
+  });
+
+  it('collapses with a one-off of the same program on the same day into one Scheduled Workout', () => {
+    const days = resolveScheduledWorkouts({
+      dates: ['2026-12-28'],
+      today,
+      oneOffs: [oneOff(push, '2026-12-28')],
+      schedules: [monWed],
+      workoutLogs: [],
+    });
+    expect(days['2026-12-28']).toEqual([
+      {
+        trainingProgramId: 'push',
+        title: 'Push day',
+        state: 'planned',
+        oneOffId: 'push-2026-12-28',
+        schedule: {
+          id: 'mon-wed',
+          weekdays: [1, 3],
+          startDate: '2026-12-28',
+          endDate: null,
+        },
+      },
+    ]);
+  });
+
+  it('gives two schedules of different programs on one day their own Scheduled Workouts', () => {
+    const days = resolveScheduledWorkouts({
+      dates: ['2026-12-28'],
+      today,
+      oneOffs: [],
+      schedules: [monWed, { ...monWed, id: 'run-mon', ...run, weekdays: [1] }],
+      workoutLogs: [{ trainingProgramId: 'run', date: '2026-12-28' }],
+    });
+    expect(
+      days['2026-12-28'].map(({ title, state, oneOffId, schedule }) => ({
+        title,
+        state,
+        oneOffId,
+        scheduleId: schedule?.id,
+      })),
+    ).toEqual([
+      {
+        title: 'Push day',
+        state: 'planned',
+        oneOffId: null,
+        scheduleId: 'mon-wed',
+      },
+      {
+        title: 'Easy run',
+        state: 'completed',
+        oneOffId: null,
+        scheduleId: 'run-mon',
+      },
+    ]);
   });
 });

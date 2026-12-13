@@ -40,6 +40,8 @@ A Scheduled Workout is `completed` when a Workout Log from the same Training Pro
 
 A one-off can only be created on today or later, for a Training Program that is currently active for the caller (the same rule and error as starting a Workout Log). Scheduling the same program on the same day again changes nothing. A one-off dated today or later can be removed and leaves no row; a past one cannot be removed. Starting a planned workout starts an ordinary Workout Log; any active program can still be started on any day without a plan.
 
+A Workout Schedule produces a Scheduled Workout on every date that falls on one of its weekdays between its start and end dates, both inclusive. It is created under the same active-program and not-before-today rules as a one-off, and its end date cannot precede its start date. Once its start date has passed it is never rewritten (ADR-029): new weekdays end it the day before today and continue in a new row from today; deleting it sets its end date to the day before today. Its end date alone changes in place, never to a past date. A schedule starting today or later is changed in place, and deleted outright. An ended schedule cannot be changed. A Scheduled Workout from a schedule has no per-day remove.
+
 ---
 
 ## Workout Set weight/reps vs. duration follows the exercise's category
@@ -170,7 +172,7 @@ An Exercise or Food Item a user creates is stored with `author_id` set and `is_v
 
 ## Per-user limits
 
-Every user gets the same limits (ADR-028). A photo upload is a presigned POST policy that MinIO enforces: at most 10 MB, `image/*` content type. At most 3 photo sessions in any rolling 24 hours, checked when an upload URL is issued and when a session is confirmed. Requests are throttled per user at 300 a minute, and upload-url and retry-analysis at 10 per 10 minutes. A user has at most 100 one-off Scheduled Workouts dated today or later. Names are at most 100 characters; per-100 g calories at most 900, protein, carbs and fat at most 100 g.
+Every user gets the same limits (ADR-028). A photo upload is a presigned POST policy that MinIO enforces: at most 10 MB, `image/*` content type. At most 3 photo sessions in any rolling 24 hours, checked when an upload URL is issued and when a session is confirmed. Requests are throttled per user at 300 a minute, and upload-url and retry-analysis at 10 per 10 minutes. A user has at most 100 one-off Scheduled Workouts dated today or later and at most 50 Workout Schedules that have not ended. Names are at most 100 characters; per-100 g calories at most 900, protein, carbs and fat at most 100 g.
 
 ---
 

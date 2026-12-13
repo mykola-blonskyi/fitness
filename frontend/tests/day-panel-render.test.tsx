@@ -4,6 +4,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from './setup/render-with-intl';
 import { DayPanel } from '@features/calendar/components/DayPanel';
 import { startWorkoutLog } from '@features/workout-logs/actions';
+import {
+  createWorkoutSchedule,
+  deleteWorkoutSchedule,
+  updateWorkoutSchedule,
+} from '@features/calendar/actions';
 import type { CalendarDay, ScheduledWorkout } from '@shared/types/calendar';
 
 vi.mock('@features/workout-logs/actions', () => ({
@@ -12,6 +17,9 @@ vi.mock('@features/workout-logs/actions', () => ({
 vi.mock('@features/calendar/actions', () => ({
   scheduleWorkout: vi.fn(),
   removeScheduledWorkout: vi.fn(),
+  createWorkoutSchedule: vi.fn(),
+  updateWorkoutSchedule: vi.fn(),
+  deleteWorkoutSchedule: vi.fn(),
 }));
 
 const today = '2026-12-13';
@@ -27,6 +35,7 @@ function scheduled(
     title: program.title,
     state,
     oneOffId: `one-off-${program.id}`,
+    schedule: null,
   };
 }
 
@@ -115,5 +124,102 @@ describe('DayPanel actions', () => {
       expect(panel.getByRole('button', { name })).toBeDisabled();
     }
     expect(panel.getByRole('status')).toHaveTextContent("You're offline.");
+  });
+
+  it('repeats a new Scheduled Workout on weekdays, with the picked day preselected', async () => {
+    // 2026-12-21 is a Monday.
+    const panel = renderDay('2026-12-21', []);
+    expect(panel.queryByRole('group', { name: 'Weekdays' })).toBeNull();
+
+    await userEvent.click(panel.getByLabelText('Repeat on weekdays'));
+    const weekdays = panel.getByRole('group', { name: 'Weekdays' });
+    expect(
+      within(weekdays)
+        .getAllByRole('checkbox')
+        .map((box) => [
+          box.closest('label')?.textContent,
+          (box as HTMLInputElement).checked,
+        ]),
+    ).toEqual([
+      ['Sun', false],
+      ['Mon', true],
+      ['Tue', false],
+      ['Wed', false],
+      ['Thu', false],
+      ['Fri', false],
+      ['Sat', false],
+    ]);
+
+    await userEvent.click(within(weekdays).getByLabelText('Thursday'));
+    await userEvent.type(
+      panel.getByLabelText('End date (optional)'),
+      '2027-02-28',
+    );
+    await userEvent.click(panel.getByRole('button', { name: 'Schedule' }));
+    expect(createWorkoutSchedule).toHaveBeenCalledWith({
+      trainingProgramId: 'push',
+      startDate: '2026-12-21',
+      weekdays: [1, 4],
+      endDate: '2027-02-28',
+    });
+  });
+
+  it('says a Scheduled Workout comes from a Workout Schedule and edits the schedule instead of removing the day', async () => {
+    const fromSchedule: ScheduledWorkout = {
+      ...scheduled(push, 'planned'),
+      oneOffId: null,
+      schedule: {
+        id: 'schedule-1',
+        weekdays: [1, 3],
+        startDate: '2026-12-01',
+        endDate: '2027-01-31',
+      },
+    };
+    const panel = renderDay('2026-12-21', [fromSchedule]);
+    expect(
+      panel.getByText('Planned · Repeats Mon and Wed until Jan 31, 2027'),
+    ).toBeInTheDocument();
+    expect(panel.queryByRole('button', { name: /Remove/ })).toBeNull();
+
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Edit the schedule of Push day' }),
+    );
+    const form = within(
+      panel.getByRole('form', { name: 'Edit the schedule of Push day' }),
+    );
+    expect(form.getByLabelText('End date (optional)')).toHaveValue(
+      '2027-01-31',
+    );
+    await userEvent.click(form.getByLabelText('Friday'));
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    expect(updateWorkoutSchedule).toHaveBeenCalledWith('schedule-1', {
+      weekdays: [1, 3, 5],
+      endDate: '2027-01-31',
+    });
+
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Edit the schedule of Push day' }),
+    );
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Delete schedule' }),
+    );
+    expect(deleteWorkoutSchedule).toHaveBeenCalledWith('schedule-1');
+  });
+
+  it('offers no schedule editing on a past day', () => {
+    const panel = renderDay('2026-12-07', [
+      {
+        ...scheduled(push, 'missed'),
+        oneOffId: null,
+        schedule: {
+          id: 'schedule-1',
+          weekdays: [1],
+          startDate: '2026-12-01',
+          endDate: null,
+        },
+      },
+    ]);
+    expect(panel.getByText('Missed · Repeats Mon')).toBeInTheDocument();
+    expect(panel.queryByRole('button', { name: /Edit/ })).toBeNull();
   });
 });

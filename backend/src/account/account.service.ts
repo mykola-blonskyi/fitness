@@ -56,7 +56,7 @@ export class AccountService {
       photoSessions,
       exercises,
       foodItems,
-      oneOffScheduledWorkouts,
+      scheduledWorkouts,
     ] = await Promise.all([
       this.usersService.exportRow(userId),
       this.dailyLogsService.exportRows(userId),
@@ -81,7 +81,7 @@ export class AccountService {
       ...photoSessions,
       exercises,
       foodItems,
-      oneOffScheduledWorkouts,
+      ...scheduledWorkouts,
     };
   }
 

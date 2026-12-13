@@ -64,7 +64,10 @@ export function DayCell({
       </span>
       <span className="flex flex-wrap items-center gap-0.5 md:gap-1">
         {day.scheduledWorkouts.map((scheduled) => (
-          <CalendarMark key={scheduled.oneOffId} kind={scheduled.state} />
+          <CalendarMark
+            key={scheduled.trainingProgramId}
+            kind={scheduled.state}
+          />
         ))}
         {day.workoutLogs.length > 0 && (
           <span className="flex items-center gap-0.5">
@@ -85,7 +88,7 @@ export function DayCell({
             .filter((scheduled) => scheduled.state !== 'completed')
             .map((scheduled) => (
               <span
-                key={scheduled.oneOffId}
+                key={scheduled.trainingProgramId}
                 className="truncate text-xs text-muted"
               >
                 {scheduled.title}

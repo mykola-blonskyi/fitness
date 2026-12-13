@@ -994,7 +994,19 @@
       "allScheduled": "Todos tus programas de entrenamiento activos ya están programados este día.",
       "newProgram": "Nuevo programa de entrenamiento",
       "offline": "Estás sin conexión. Podrás programar de nuevo cuando vuelvas a estar en línea.",
-      "failed": "No se pudo. Inténtalo de nuevo."
+      "failed": "No se pudo. Inténtalo de nuevo.",
+      "repeat": "Repetir en días de la semana",
+      "weekdays": "Días de la semana",
+      "endDate": "Fecha de fin (opcional)",
+      "pickWeekday": "Elige al menos un día de la semana.",
+      "repeats": "Se repite: {weekdays}",
+      "repeatsUntil": "Se repite: {weekdays}, hasta el {date}",
+      "editSchedule": "Editar horario",
+      "editScheduleLabel": "Editar el horario de {title}",
+      "editScheduleHint": "Los cambios se aplican desde hoy. Los días anteriores conservan su registro.",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "deleteSchedule": "Eliminar horario"
     }
   }
 }
