@@ -80,3 +80,38 @@ export async function deleteWorkoutSchedule(id: string): Promise<void> {
     },
   );
 }
+
+export async function skipScheduledWorkout(
+  date: string,
+  trainingProgramId: string,
+  reason: string,
+): Promise<void> {
+  return Sentry.withServerActionInstrumentation(
+    'skipScheduledWorkout',
+    {},
+    async () => {
+      await apiFetch<void>(
+        `/scheduled-workouts/${date}/${trainingProgramId}/skip`,
+        { method: 'PUT', body: JSON.stringify({ reason }) },
+      );
+      revalidatePath(CALENDAR_PAGE, 'page');
+    },
+  );
+}
+
+export async function unskipScheduledWorkout(
+  date: string,
+  trainingProgramId: string,
+): Promise<void> {
+  return Sentry.withServerActionInstrumentation(
+    'unskipScheduledWorkout',
+    {},
+    async () => {
+      await apiFetch<void>(
+        `/scheduled-workouts/${date}/${trainingProgramId}/skip`,
+        { method: 'DELETE' },
+      );
+      revalidatePath(CALENDAR_PAGE, 'page');
+    },
+  );
+}

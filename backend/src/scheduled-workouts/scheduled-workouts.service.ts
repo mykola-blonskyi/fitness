@@ -7,7 +7,7 @@ import {
   NotFoundException,
   forwardRef,
 } from '@nestjs/common';
-import { and, asc, count, eq, gte, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, lte, ne, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB, type Tx } from '../db/db.module';
 import * as schema from '../db/schema';
@@ -23,6 +23,7 @@ type Db = NodePgDatabase<typeof schema>;
 
 const MAX_UPCOMING_ONE_OFFS = 100;
 const MAX_RUNNING_SCHEDULES = 50;
+const MAX_UPCOMING_SKIPS = 100;
 
 const dayBefore = (date: string) =>
   new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
@@ -49,7 +50,7 @@ export class ScheduledWorkoutsService {
   ): Promise<Record<string, ScheduledWorkout[]>> {
     const from = dates[0];
     const to = dates[dates.length - 1];
-    const [oneOffs, schedules] = await Promise.all([
+    const [oneOffs, schedules, skips] = await Promise.all([
       this.db
         .select({
           id: schema.oneOffScheduledWorkouts.id,
@@ -101,6 +102,20 @@ export class ScheduledWorkoutsService {
           ),
         )
         .orderBy(asc(schema.workoutSchedules.createdAt)),
+      this.db
+        .select({
+          trainingProgramId: schema.scheduledWorkoutSkips.trainingProgramId,
+          date: schema.scheduledWorkoutSkips.date,
+          reason: schema.scheduledWorkoutSkips.reason,
+        })
+        .from(schema.scheduledWorkoutSkips)
+        .where(
+          and(
+            eq(schema.scheduledWorkoutSkips.userId, userId),
+            gte(schema.scheduledWorkoutSkips.date, from),
+            lte(schema.scheduledWorkoutSkips.date, to),
+          ),
+        ),
     ]);
 
     return resolveScheduledWorkouts({
@@ -108,6 +123,7 @@ export class ScheduledWorkoutsService {
       today: todayIso(),
       oneOffs,
       schedules,
+      skips,
       workoutLogs,
     });
   }
@@ -392,17 +408,92 @@ export class ScheduledWorkoutsService {
     return schedule;
   }
 
+  async skip(
+    userId: string,
+    date: string,
+    trainingProgramId: string,
+    rawReason: string | null,
+  ): Promise<void> {
+    const reason = rawReason?.trim() || null;
+    const days = await this.forDays(userId, [date], []);
+    if (
+      !days[date].some(
+        (scheduled) => scheduled.trainingProgramId === trainingProgramId,
+      )
+    ) {
+      throw new NotFoundException('Scheduled Workout not found');
+    }
+
+    if (date >= todayIso()) {
+      const [{ upcoming }] = await this.db
+        .select({ upcoming: count() })
+        .from(schema.scheduledWorkoutSkips)
+        .where(
+          and(
+            eq(schema.scheduledWorkoutSkips.userId, userId),
+            gte(schema.scheduledWorkoutSkips.date, todayIso()),
+            or(
+              ne(schema.scheduledWorkoutSkips.date, date),
+              ne(
+                schema.scheduledWorkoutSkips.trainingProgramId,
+                trainingProgramId,
+              ),
+            ),
+          ),
+        );
+      if (upcoming >= MAX_UPCOMING_SKIPS) {
+        throw new HttpException(
+          `At most ${MAX_UPCOMING_SKIPS} upcoming skips`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
+    await this.db
+      .insert(schema.scheduledWorkoutSkips)
+      .values({ userId, trainingProgramId, date, reason })
+      .onConflictDoUpdate({
+        target: [
+          schema.scheduledWorkoutSkips.userId,
+          schema.scheduledWorkoutSkips.trainingProgramId,
+          schema.scheduledWorkoutSkips.date,
+        ],
+        set: { reason },
+      });
+  }
+
+  async unskip(
+    userId: string,
+    date: string,
+    trainingProgramId: string,
+  ): Promise<void> {
+    await this.db
+      .delete(schema.scheduledWorkoutSkips)
+      .where(
+        and(
+          eq(schema.scheduledWorkoutSkips.userId, userId),
+          eq(schema.scheduledWorkoutSkips.trainingProgramId, trainingProgramId),
+          eq(schema.scheduledWorkoutSkips.date, date),
+        ),
+      );
+  }
+
   async exportRows(userId: string) {
-    const [oneOffScheduledWorkouts, workoutSchedules] = await Promise.all([
-      this.db
-        .select()
-        .from(schema.oneOffScheduledWorkouts)
-        .where(eq(schema.oneOffScheduledWorkouts.userId, userId)),
-      this.db
-        .select()
-        .from(schema.workoutSchedules)
-        .where(eq(schema.workoutSchedules.userId, userId)),
-    ]);
-    return { oneOffScheduledWorkouts, workoutSchedules };
+    const [oneOffScheduledWorkouts, workoutSchedules, scheduledWorkoutSkips] =
+      await Promise.all([
+        this.db
+          .select()
+          .from(schema.oneOffScheduledWorkouts)
+          .where(eq(schema.oneOffScheduledWorkouts.userId, userId)),
+        this.db
+          .select()
+          .from(schema.workoutSchedules)
+          .where(eq(schema.workoutSchedules.userId, userId)),
+        this.db
+          .select()
+          .from(schema.scheduledWorkoutSkips)
+          .where(eq(schema.scheduledWorkoutSkips.userId, userId)),
+      ]);
+    return { oneOffScheduledWorkouts, workoutSchedules, scheduledWorkoutSkips };
   }
 }

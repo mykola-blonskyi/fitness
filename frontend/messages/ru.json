@@ -965,7 +965,8 @@
       "photoSession": "Фотосессия",
       "planned": "Запланирована",
       "completed": "Выполнена",
-      "missed": "Пропущена"
+      "skipped": "Пропущена",
+      "missed": "Не выполнена"
     },
     "summary": {
       "day": "{date}: {summary}",
@@ -973,7 +974,7 @@
       "weighIn": "взвешивание",
       "photoSessions": "{count, plural, one {# фотосессия} few {# фотосессии} other {# фотосессий}}",
       "empty": "ничего не записано",
-      "scheduledWorkout": "{title}: {state, select, planned {запланирована} completed {выполнена} other {пропущена}}"
+      "scheduledWorkout": "{title}: {state, select, planned {запланирована} completed {выполнена} skipped {пропущена} other {не выполнена}}"
     },
     "panel": {
       "close": "Закрыть",
@@ -989,17 +990,25 @@
       "states": {
         "planned": "Запланирована",
         "completed": "Выполнена",
-        "missed": "Пропущена"
+        "skipped": "Пропущена",
+        "missed": "Не выполнена"
       },
       "start": "Начать",
       "remove": "Убрать",
       "removeLabel": "Убрать {title}",
+      "skip": "Пропустить",
+      "skipLabel": "Пропустить «{title}»",
+      "editSkip": "Изменить пропуск",
+      "editSkipLabel": "Изменить пропуск «{title}»",
+      "reason": "Причина (необязательно)",
+      "skipReason": "Причина: {reason}",
+      "removeSkip": "Отменить пропуск",
       "scheduleLabel": "Запланировать тренировку",
       "schedule": "Запланировать",
       "noActivePrograms": "У вас нет активных тренировочных программ.",
       "allScheduled": "Все активные тренировочные программы уже запланированы на этот день.",
       "newProgram": "Новая тренировочная программа",
-      "offline": "Вы офлайн. Планирование снова заработает, когда появится связь.",
+      "offline": "Вы офлайн. Планирование и пропуски снова заработают, когда появится связь.",
       "failed": "Не получилось. Попробуйте ещё раз.",
       "repeat": "Повторять по дням недели",
       "weekdays": "Дни недели",

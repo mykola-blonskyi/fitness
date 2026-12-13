@@ -21,6 +21,7 @@ const OWNER_BY_TABLE: Record<string, string> = {
   workoutSets: 'workout-logs',
   oneOffScheduledWorkouts: 'scheduled-workouts',
   workoutSchedules: 'scheduled-workouts',
+  scheduledWorkoutSkips: 'scheduled-workouts',
   foodCategories: 'food-items',
   foodSubcategories: 'food-items',
   foodRoles: 'food-items',

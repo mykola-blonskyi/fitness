@@ -965,6 +965,7 @@
       "photoSession": "Photo session",
       "planned": "Planned",
       "completed": "Completed",
+      "skipped": "Skipped",
       "missed": "Missed"
     },
     "summary": {
@@ -973,7 +974,7 @@
       "weighIn": "weigh-in",
       "photoSessions": "{count, plural, one {# photo session} other {# photo sessions}}",
       "empty": "nothing logged",
-      "scheduledWorkout": "{title} {state, select, planned {planned} completed {completed} other {missed}}"
+      "scheduledWorkout": "{title} {state, select, planned {planned} completed {completed} skipped {skipped} other {missed}}"
     },
     "panel": {
       "close": "Close",
@@ -989,17 +990,25 @@
       "states": {
         "planned": "Planned",
         "completed": "Completed",
+        "skipped": "Skipped",
         "missed": "Missed"
       },
       "start": "Start",
       "remove": "Remove",
       "removeLabel": "Remove {title}",
+      "skip": "Skip",
+      "skipLabel": "Skip {title}",
+      "editSkip": "Edit skip",
+      "editSkipLabel": "Edit the skip of {title}",
+      "reason": "Reason (optional)",
+      "skipReason": "Reason: {reason}",
+      "removeSkip": "Remove skip",
       "scheduleLabel": "Schedule a workout",
       "schedule": "Schedule",
       "noActivePrograms": "You have no active training programs.",
       "allScheduled": "Every active training program is already scheduled on this day.",
       "newProgram": "New training program",
-      "offline": "You're offline. Scheduling works again once you're back online.",
+      "offline": "You're offline. Scheduling and skipping work again once you're back online.",
       "failed": "That did not work. Try again.",
       "repeat": "Repeat on weekdays",
       "weekdays": "Weekdays",

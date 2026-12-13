@@ -15,6 +15,8 @@ import {
   deleteWorkoutSchedule,
   removeScheduledWorkout,
   scheduleWorkout,
+  skipScheduledWorkout,
+  unskipScheduledWorkout,
   updateWorkoutSchedule,
 } from '@features/calendar/actions';
 import { isoWeekday } from '@features/calendar/calendar-grid';
@@ -50,9 +52,13 @@ export function DayPlan({
   const [error, setError] = useState<string | null>(null);
   const [repeat, setRepeat] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [skipping, setSkipping] = useState<string | null>(null);
 
   const isPast = day.date < today;
   const disabled = pending || !isOnline;
+  const hasControls =
+    !isPast ||
+    day.scheduledWorkouts.some((scheduled) => scheduled.state !== 'completed');
   const unscheduled = activePrograms.filter(
     (program) =>
       !day.scheduledWorkouts.some(
@@ -136,6 +142,18 @@ export function DayPlan({
     });
   }
 
+  function onSkip(
+    event: FormEvent<HTMLFormElement>,
+    scheduled: ScheduledWorkout,
+  ) {
+    event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get('reason'));
+    void run(async () => {
+      await skipScheduledWorkout(day.date, scheduled.trainingProgramId, reason);
+      setSkipping(null);
+    });
+  }
+
   return (
     <>
       {day.scheduledWorkouts.length > 0 && (
@@ -156,7 +174,7 @@ export function DayPlan({
                 >
                   <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
                     <CalendarMark kind={scheduled.state} />
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-32 flex-1">
                       <span className="block truncate text-sm font-medium">
                         {scheduled.title}
                       </span>
@@ -165,6 +183,11 @@ export function DayPlan({
                         {scheduled.schedule &&
                           ` · ${repeatSummary(scheduled.schedule)}`}
                       </span>
+                      {scheduled.skipReason && (
+                        <span className="block text-xs">
+                          {t('skipReason', { reason: scheduled.skipReason })}
+                        </span>
+                      )}
                     </span>
                     {scheduled.state === 'planned' && day.date === today && (
                       <button
@@ -191,6 +214,29 @@ export function DayPlan({
                         {t('remove')}
                       </button>
                     )}
+                    {scheduled.state !== 'completed' && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() =>
+                          setSkipping(
+                            skipping === scheduled.trainingProgramId
+                              ? null
+                              : scheduled.trainingProgramId,
+                          )
+                        }
+                        aria-expanded={skipping === scheduled.trainingProgramId}
+                        aria-label={t(
+                          scheduled.state === 'skipped'
+                            ? 'editSkipLabel'
+                            : 'skipLabel',
+                          { title: scheduled.title },
+                        )}
+                        className="btn-ghost btn-sm"
+                      >
+                        {t(scheduled.state === 'skipped' ? 'editSkip' : 'skip')}
+                      </button>
+                    )}
                     {scheduled.schedule && !isPast && (
                       <button
                         type="button"
@@ -211,6 +257,24 @@ export function DayPlan({
                       </button>
                     )}
                   </div>
+                  {scheduled.state !== 'completed' &&
+                    skipping === scheduled.trainingProgramId && (
+                      <SkipForm
+                        scheduled={scheduled}
+                        disabled={disabled}
+                        onSubmit={onSkip}
+                        onRemove={() =>
+                          void run(async () => {
+                            await unskipScheduledWorkout(
+                              day.date,
+                              scheduled.trainingProgramId,
+                            );
+                            setSkipping(null);
+                          })
+                        }
+                        onCancel={() => setSkipping(null)}
+                      />
+                    )}
                   {scheduled.schedule &&
                     editing === scheduled.trainingProgramId && (
                       <EditScheduleForm
@@ -297,14 +361,14 @@ export function DayPlan({
           >
             {t('newProgram')}
           </Link>
-          {!isOnline && (
-            <p role="status" className="text-xs text-warn">
-              {t('offline')}
-            </p>
-          )}
         </section>
       )}
 
+      {!isOnline && hasControls && (
+        <p role="status" className="px-3 text-xs text-warn">
+          {t('offline')}
+        </p>
+      )}
       {error && (
         <p role="alert" className="px-3 text-xs text-warn">
           {error}
@@ -371,6 +435,74 @@ function EditScheduleForm({
         >
           {t('deleteSchedule')}
         </button>
+      </div>
+    </form>
+  );
+}
+
+function SkipForm({
+  scheduled,
+  disabled,
+  onSubmit,
+  onRemove,
+  onCancel,
+}: {
+  scheduled: ScheduledWorkout;
+  disabled: boolean;
+  onSubmit: (
+    event: FormEvent<HTMLFormElement>,
+    scheduled: ScheduledWorkout,
+  ) => void;
+  onRemove: () => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations('Calendar.plan');
+  const reasonId = useId();
+  const isSkipped = scheduled.state === 'skipped';
+
+  return (
+    <form
+      onSubmit={(event) => onSubmit(event, scheduled)}
+      aria-label={t(isSkipped ? 'editSkipLabel' : 'skipLabel', {
+        title: scheduled.title,
+      })}
+      className="flex flex-col gap-3 rounded-ctl border border-line-soft bg-surface-2 p-3"
+    >
+      <div className="flex flex-col gap-1">
+        <label htmlFor={reasonId} className="label">
+          {t('reason')}
+        </label>
+        <input
+          id={reasonId}
+          name="reason"
+          type="text"
+          maxLength={100}
+          defaultValue={scheduled.skipReason ?? ''}
+          disabled={disabled}
+          className="input"
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={disabled}
+          className="btn-primary btn-sm"
+        >
+          {t(isSkipped ? 'save' : 'skip')}
+        </button>
+        <button type="button" onClick={onCancel} className="btn-ghost btn-sm">
+          {t('cancel')}
+        </button>
+        {isSkipped && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onRemove}
+            className="btn-ghost btn-sm ml-auto text-warn"
+          >
+            {t('removeSkip')}
+          </button>
+        )}
       </div>
     </form>
   );

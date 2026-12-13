@@ -21,6 +21,7 @@ function scheduled(
     trainingProgramId: id,
     title,
     state,
+    skipReason: null,
     oneOffId: `one-off-${id}`,
     schedule: null,
   };
@@ -38,7 +39,7 @@ function renderPlan(scheduledWorkouts: ScheduledWorkout[]) {
 }
 
 describe('TodayPlan', () => {
-  it('lists planned workouts, from a one-off or a Workout Schedule, with Start and leaves out completed and missed ones', async () => {
+  it('lists planned workouts, from a one-off or a Workout Schedule, with Start and leaves out completed, skipped and missed ones', async () => {
     renderPlan([
       scheduled('push', 'Push day', 'planned'),
       {
@@ -53,6 +54,7 @@ describe('TodayPlan', () => {
       },
       scheduled('legs', 'Leg day', 'completed'),
       scheduled('pull', 'Pull day', 'missed'),
+      scheduled('arms', 'Arm day', 'skipped'),
     ]);
 
     expect(screen.getByText("Today's workouts")).toBeInTheDocument();
@@ -61,6 +63,7 @@ describe('TodayPlan', () => {
     ).toEqual(['Start', 'Start']);
     expect(screen.queryByText('Leg day')).toBeNull();
     expect(screen.queryByText('Pull day')).toBeNull();
+    expect(screen.queryByText('Arm day')).toBeNull();
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Start Easy run' }),

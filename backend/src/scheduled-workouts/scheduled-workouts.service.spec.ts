@@ -2,10 +2,12 @@ import {
   BadRequestException,
   HttpStatus,
   NotFoundException,
+  ValidationPipe,
 } from '@nestjs/common';
 import * as schema from '../db/schema';
 import { todayIso } from '../shared/date';
 import { TrainingProgramsService } from '../training-programs/training-programs.service';
+import { SkipScheduledWorkoutDto } from './dto/skip-scheduled-workout.dto';
 import { ScheduledWorkoutsService } from './scheduled-workouts.service';
 
 const DAY_MS = 86_400_000;
@@ -35,7 +37,12 @@ function fakeDb({
   ownedProgram?: typeof program;
   rows?: Map<unknown, unknown[]>;
 }) {
-  const writes: { op: string; table: unknown; values?: unknown }[] = [];
+  const writes: {
+    op: string;
+    table: unknown;
+    values?: unknown;
+    onConflictSet?: unknown;
+  }[] = [];
   const chainFor = (
     table?: unknown,
     write?: (typeof writes)[number],
@@ -52,6 +59,12 @@ function fakeDb({
           if (prop === 'from') return (from: unknown) => chainFor(from);
           if (prop === 'returning') {
             return () => Promise.resolve([{ id: 'returned' }]);
+          }
+          if (write && prop === 'onConflictDoUpdate') {
+            return ({ set }: { set: unknown }) => {
+              write.onConflictSet = set;
+              return chainFor(table, write);
+            };
           }
           if (write && (prop === 'set' || prop === 'values')) {
             return (values: unknown) => {
@@ -420,5 +433,96 @@ describe('ScheduledWorkoutsService.removeSchedule', () => {
       buildService(db).removeSchedule('user-1', 'schedule-1'),
     ).rejects.toThrow(NotFoundException);
     expect(db.writes).toEqual([]);
+  });
+});
+
+describe('ScheduledWorkoutsService.skip', () => {
+  const withOneOff = (date: string, upcomingSkips = 0) =>
+    fakeDb({
+      rows: new Map<unknown, unknown[]>([
+        [
+          schema.oneOffScheduledWorkouts,
+          [
+            {
+              id: 'one-off-1',
+              trainingProgramId: program.id,
+              title: program.title,
+              date,
+            },
+          ],
+        ],
+        [schema.scheduledWorkoutSkips, [{ upcoming: upcomingSkips }]],
+      ]),
+    });
+  const skipWrite = (date: string, reason: string | null) => ({
+    op: 'insert',
+    table: schema.scheduledWorkoutSkips,
+    values: { userId: 'user-1', trainingProgramId: program.id, date, reason },
+    onConflictSet: { reason },
+  });
+
+  it('skips a planned Scheduled Workout, and setting it again replaces the reason, a blank one with none', async () => {
+    const db = withOneOff(tomorrow);
+    const service = buildService(db);
+    await service.skip('user-1', tomorrow, program.id, ' Travelling ');
+    await service.skip('user-1', tomorrow, program.id, '   ');
+    expect(db.writes).toEqual([
+      skipWrite(tomorrow, 'Travelling'),
+      skipWrite(tomorrow, null),
+    ]);
+  });
+
+  it('skips a missed Scheduled Workout afterwards', async () => {
+    const db = withOneOff(lastMonth);
+    await buildService(db).skip('user-1', lastMonth, program.id, 'Ill');
+    expect(db.writes).toEqual([skipWrite(lastMonth, 'Ill')]);
+  });
+
+  it('rejects a date with no Scheduled Workout', async () => {
+    const db = withOneOff(tomorrow);
+    await expect(
+      buildService(db).skip('user-1', nextMonth, program.id, null),
+    ).rejects.toThrow(NotFoundException);
+    expect(db.writes).toEqual([]);
+  });
+
+  it("rejects another user's program as not found", async () => {
+    const db = withOneOff(tomorrow);
+    await expect(
+      buildService(db).skip('user-1', tomorrow, 'program-of-user-2', null),
+    ).rejects.toThrow(NotFoundException);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('rejects skipping past the per-user limit of upcoming skips', async () => {
+    const db = withOneOff(tomorrow, 100);
+    await expect(
+      buildService(db).skip('user-1', tomorrow, program.id, null),
+    ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+    expect(db.writes).toEqual([]);
+  });
+
+  it('rejects a reason over 100 characters at the request boundary', async () => {
+    const pipe = new ValidationPipe({ whitelist: true, transform: true });
+    const metadata = {
+      type: 'body' as const,
+      metatype: SkipScheduledWorkoutDto,
+    };
+    await expect(
+      pipe.transform({ reason: 'x'.repeat(100) }, metadata),
+    ).resolves.toEqual({ reason: 'x'.repeat(100) });
+    await expect(
+      pipe.transform({ reason: 'x'.repeat(101) }, metadata),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('ScheduledWorkoutsService.unskip', () => {
+  it('removes the skip', async () => {
+    const db = fakeDb({});
+    await buildService(db).unskip('user-1', tomorrow, program.id);
+    expect(db.writes).toEqual([
+      { op: 'delete', table: schema.scheduledWorkoutSkips },
+    ]);
   });
 });
