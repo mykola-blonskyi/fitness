@@ -3,20 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from './setup/render-with-intl';
 import { DayPanel } from '@features/calendar/components/DayPanel';
-import { startWorkoutLog } from '@features/workout-logs/actions';
 import {
   createWorkoutSchedule,
   deleteWorkoutSchedule,
   skipScheduledWorkout,
+  startScheduledWorkout,
   unskipScheduledWorkout,
   updateWorkoutSchedule,
 } from '@features/calendar/actions';
 import type { CalendarDay, ScheduledWorkout } from '@shared/types/calendar';
 
-vi.mock('@features/workout-logs/actions', () => ({
-  startWorkoutLog: vi.fn(),
-}));
 vi.mock('@features/calendar/actions', () => ({
+  startScheduledWorkout: vi.fn(),
   scheduleWorkout: vi.fn(),
   removeScheduledWorkout: vi.fn(),
   createWorkoutSchedule: vi.fn(),
@@ -57,6 +55,7 @@ function renderDay(date: string, scheduledWorkouts: ScheduledWorkout[]) {
     <DayPanel
       day={day}
       today={today}
+      firstDay={7}
       locale="en"
       activePrograms={[push, run]}
       onClose={() => {}}
@@ -101,9 +100,7 @@ describe('DayPanel actions', () => {
     ).toBeInTheDocument();
 
     await userEvent.click(panel.getByRole('button', { name: 'Start' }));
-    expect(startWorkoutLog).toHaveBeenCalledWith('en', today, {
-      trainingProgramId: 'push',
-    });
+    expect(startScheduledWorkout).toHaveBeenCalledWith('en', 'push');
   });
 
   it('on a future day offers Remove but not Start, and a picker of unscheduled active programs', () => {
@@ -310,6 +307,63 @@ describe('DayPanel actions', () => {
     );
     await userEvent.click(form.getByRole('button', { name: 'Remove skip' }));
     expect(unskipScheduledWorkout).toHaveBeenCalledWith('2026-12-20', 'push');
+  });
+
+  it('says the program already repeats in that period when a new or changed schedule overlaps another', async () => {
+    vi.mocked(createWorkoutSchedule).mockResolvedValueOnce({ overlaps: true });
+    vi.mocked(updateWorkoutSchedule).mockResolvedValueOnce({ overlaps: true });
+    const overlap =
+      'This program already repeats in that period. Edit its schedule instead.';
+    const panel = renderDay('2026-12-21', [
+      {
+        ...scheduled(run, 'planned'),
+        oneOffId: null,
+        schedule: {
+          id: 'schedule-1',
+          weekdays: [1],
+          startDate: '2026-12-01',
+          endDate: null,
+        },
+      },
+    ]);
+
+    await userEvent.click(panel.getByLabelText('Repeat on weekdays'));
+    await userEvent.click(panel.getByRole('button', { name: 'Schedule' }));
+    expect(panel.getByRole('alert')).toHaveTextContent(overlap);
+
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Edit the schedule of Easy run' }),
+    );
+    const form = within(
+      panel.getByRole('form', { name: 'Edit the schedule of Easy run' }),
+    );
+    await userEvent.type(
+      form.getByLabelText('End date (optional)'),
+      '2027-03-01',
+    );
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    expect(updateWorkoutSchedule).toHaveBeenCalled();
+    expect(panel.getByRole('alert')).toHaveTextContent(overlap);
+  });
+
+  it('renders the scheduling form where Intl.Locale has no getWeekInfo', async () => {
+    const getWeekInfo = Object.getOwnPropertyDescriptor(
+      Intl.Locale.prototype,
+      'getWeekInfo',
+    );
+    delete (Intl.Locale.prototype as { getWeekInfo?: unknown }).getWeekInfo;
+    try {
+      const panel = renderDay('2026-12-21', []);
+      await userEvent.click(panel.getByLabelText('Repeat on weekdays'));
+      const weekdays = panel.getByRole('group', { name: 'Weekdays' });
+      expect(
+        within(weekdays)
+          .getAllByRole('checkbox')
+          .map((box) => box.closest('label')?.textContent),
+      ).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    } finally {
+      Object.defineProperty(Intl.Locale.prototype, 'getWeekInfo', getWeekInfo!);
+    }
   });
 
   it('disables Skip offline on a past missed workout and says why', () => {

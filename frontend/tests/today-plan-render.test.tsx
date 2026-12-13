@@ -3,14 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from './setup/render-with-intl';
 import { TodayPlan } from '@features/calendar/components/TodayPlan';
-import { startWorkoutLog } from '@features/workout-logs/actions';
+import { startScheduledWorkout } from '@features/calendar/actions';
 import type { ScheduledWorkout } from '@shared/types/calendar';
 
-vi.mock('@features/workout-logs/actions', () => ({
-  startWorkoutLog: vi.fn(),
+vi.mock('@features/calendar/actions', () => ({
+  startScheduledWorkout: vi.fn(),
 }));
-
-const today = '2026-12-13';
 
 function scheduled(
   id: string,
@@ -31,7 +29,6 @@ function renderPlan(scheduledWorkouts: ScheduledWorkout[]) {
   return renderWithIntl(
     <TodayPlan
       scheduledWorkouts={scheduledWorkouts}
-      today={today}
       locale="en"
       className=""
     />,
@@ -68,9 +65,20 @@ describe('TodayPlan', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Start Easy run' }),
     );
-    expect(startWorkoutLog).toHaveBeenCalledWith('en', today, {
-      trainingProgramId: 'run',
+    expect(startScheduledWorkout).toHaveBeenCalledWith('en', 'run');
+  });
+
+  it('says so when the workout cannot be started', async () => {
+    vi.mocked(startScheduledWorkout).mockResolvedValueOnce({
+      error: 'Training program is not currently active',
     });
+    renderPlan([scheduled('push', 'Push day', 'planned')]);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start Push day' }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'That did not work. Try again.',
+    );
   });
 
   it('renders nothing when nothing is planned', () => {

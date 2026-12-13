@@ -1014,6 +1014,7 @@
       "weekdays": "Weekdays",
       "endDate": "End date (optional)",
       "pickWeekday": "Pick at least one weekday.",
+      "scheduleOverlap": "This program already repeats in that period. Edit its schedule instead.",
       "repeats": "Repeats {weekdays}",
       "repeatsUntil": "Repeats {weekdays} until {date}",
       "editSchedule": "Edit schedule",

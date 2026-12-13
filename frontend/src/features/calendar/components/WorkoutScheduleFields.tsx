@@ -2,14 +2,14 @@
 
 import { useId } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { weekStartFor, weekdaysFrom } from '@features/calendar/calendar-grid';
+import { weekdaysFrom } from '@features/calendar/calendar-grid';
 
 // 2024-01-01 is a Monday, so day N of that month is ISO weekday N.
 const weekdayDate = (weekday: number) => new Date(Date.UTC(2024, 0, weekday));
 
-export function useWeekdayNames(locale: string) {
+export function useWeekdayNames(firstDay: number) {
   const format = useFormatter();
-  return weekdaysFrom(weekStartFor(locale)).map((weekday) => ({
+  return weekdaysFrom(firstDay).map((weekday) => ({
     weekday,
     short: format.dateTime(weekdayDate(weekday), { weekday: 'short' }),
     long: format.dateTime(weekdayDate(weekday), { weekday: 'long' }),
@@ -25,13 +25,13 @@ export function readScheduleFields(form: HTMLFormElement) {
 }
 
 export function WorkoutScheduleFields({
-  locale,
+  firstDay,
   weekdays,
   endDate,
   minEndDate,
   disabled,
 }: {
-  locale: string;
+  firstDay: number;
   weekdays: number[];
   endDate: string | null;
   minEndDate: string;
@@ -39,7 +39,7 @@ export function WorkoutScheduleFields({
 }) {
   const t = useTranslations('Calendar.plan');
   const endDateId = useId();
-  const names = useWeekdayNames(locale);
+  const names = useWeekdayNames(firstDay);
 
   return (
     <>

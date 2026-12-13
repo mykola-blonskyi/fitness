@@ -25,7 +25,8 @@ export default async function CalendarPage({
   const { locale } = await params;
   const today = todayIso();
   const { view, anchor } = parseCalendarParams(await searchParams, today);
-  const grid = buildCalendarGrid(view, anchor, weekStartFor(locale));
+  const firstDay = weekStartFor(locale);
+  const grid = buildCalendarGrid(view, anchor, firstDay);
 
   const [t, format, days, programs] = await Promise.all([
     getTranslations('Calendar'),
@@ -104,6 +105,7 @@ export default async function CalendarPage({
           weeks={grid.weeks}
           days={days}
           today={today}
+          firstDay={firstDay}
           month={view === 'month' ? anchor.slice(0, 7) : null}
           locale={locale}
           activePrograms={activePrograms}
