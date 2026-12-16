@@ -941,6 +941,16 @@
           ]
         }
       ]
+    },
+    "credits": {
+      "title": "Créditos de las imágenes",
+      "intro": "Las fotos de los catálogos de ejercicios y alimentos proceden de las fuentes abiertas siguientes. Se muestran reducidas y recortadas.",
+      "wikimedia": "Wikimedia Commons",
+      "wger": "Imágenes de ejercicios de wger",
+      "wgerText": "Imágenes de ejercicios de <link>wger.de</link>, de estos colaboradores:",
+      "off": "Open Food Facts",
+      "offText": "Las fotos de productos envasados son de los colaboradores de <link>Open Food Facts</link> y están disponibles con la licencia Creative Commons Atribución-CompartirIgual.",
+      "unknownAuthor": "autor no indicado"
     }
   },
   "Calendar": {

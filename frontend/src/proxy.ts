@@ -16,7 +16,7 @@ const BACKEND_URL = requireEnv('BACKEND_URL');
 
 const HEALTH_PATH = new RegExp(`^/(${routing.locales.join('|')})/health$`);
 const PUBLIC_PATH = new RegExp(
-  `^/(${routing.locales.join('|')})/(login|terms|privacy)$`,
+  `^/(${routing.locales.join('|')})/(login|terms|privacy|credits)$`,
 );
 
 const handleI18nRouting = createIntlMiddleware(routing);

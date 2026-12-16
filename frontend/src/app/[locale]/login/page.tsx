@@ -26,7 +26,7 @@ export default async function SignInPage({
       <div className="w-full max-w-xs">
         <SignInButton callbackUrl={callbackUrl} />
       </div>
-      <LegalLinks locale={locale} />
+      <LegalLinks locale={locale} className="justify-center" />
     </main>
   );
 }

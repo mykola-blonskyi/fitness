@@ -941,6 +941,16 @@
           ]
         }
       ]
+    },
+    "credits": {
+      "title": "Image credits",
+      "intro": "Photos in the exercise and food catalogs come from the open sources below. They are shown resized and cropped.",
+      "wikimedia": "Wikimedia Commons",
+      "wger": "wger exercise images",
+      "wgerText": "Exercise images from <link>wger.de</link>, by these contributors:",
+      "off": "Open Food Facts",
+      "offText": "Photos of packaged products come from <link>Open Food Facts</link> contributors and are available under the Creative Commons Attribution-ShareAlike licence.",
+      "unknownAuthor": "author not stated"
     }
   },
   "Calendar": {
