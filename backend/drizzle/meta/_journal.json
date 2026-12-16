@@ -208,8 +208,29 @@
     {
       "idx": 29,
       "version": "7",
-      "when": 1797193653776,
-      "tag": "0029_plain_famine",
+      "when": 1797189571572,
+      "tag": "0029_huge_daimon_hellstrom",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797191314964,
+      "tag": "0030_hesitant_marvel_zombies",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797192799956,
+      "tag": "0031_slippery_rogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797432979365,
+      "tag": "0032_solid_grey_gargoyle",
       "breakpoints": true
     }
   ]

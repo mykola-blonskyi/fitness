@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, gte, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, lte } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../db/db.module';
 import * as schema from '../db/schema';
@@ -167,6 +167,25 @@ export class DailyLogsService {
         ),
       })),
     };
+  }
+
+  async findWeighInDates(
+    userId: string,
+    from: string,
+    to: string,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .select({ date: schema.dailyLogs.date })
+      .from(schema.dailyLogs)
+      .where(
+        and(
+          eq(schema.dailyLogs.userId, userId),
+          isNotNull(schema.dailyLogs.weight),
+          gte(schema.dailyLogs.date, from),
+          lte(schema.dailyLogs.date, to),
+        ),
+      );
+    return rows.map((row) => row.date);
   }
 
   exportRows(userId: string) {

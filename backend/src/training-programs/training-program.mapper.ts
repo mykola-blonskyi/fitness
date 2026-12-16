@@ -36,6 +36,7 @@ export interface TrainingProgramResponse {
   title: string;
   isArchived: boolean;
   isActive: boolean;
+  hasUpcomingSchedule: boolean;
   exercises: ProgramExerciseResponse[];
 }
 
@@ -59,12 +60,14 @@ export function toTrainingProgramResponse(
   program: TrainingProgramRow,
   exerciseRows: ProgramExerciseRow[],
   isActive: boolean,
+  hasUpcomingSchedule: boolean,
 ): TrainingProgramResponse {
   return {
     id: program.id,
     title: program.title,
     isArchived: program.isArchived,
     isActive,
+    hasUpcomingSchedule,
     exercises: exerciseRows.map(toProgramExerciseResponse),
   };
 }

@@ -1,5 +1,5 @@
 {
-  "id": "668c11b8-543b-4ac0-9a29-54f6a092af7c",
+  "id": "0e72f74e-d76f-484e-a385-3902b7875392",
   "prevId": "480e7eb8-2543-4555-b123-48ca0bb9dc9e",
   "version": "7",
   "dialect": "postgresql",
@@ -1237,6 +1237,88 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.one_off_scheduled_workouts": {
+      "name": "one_off_scheduled_workouts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "training_program_id": {
+          "name": "training_program_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "one_off_scheduled_workouts_user_id_users_id_fk": {
+          "name": "one_off_scheduled_workouts_user_id_users_id_fk",
+          "tableFrom": "one_off_scheduled_workouts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "one_off_scheduled_workouts_training_program_id_training_programs_id_fk": {
+          "name": "one_off_scheduled_workouts_training_program_id_training_programs_id_fk",
+          "tableFrom": "one_off_scheduled_workouts",
+          "tableTo": "training_programs",
+          "columnsFrom": [
+            "training_program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "one_off_scheduled_workouts_user_id_training_program_id_date_unique": {
+          "name": "one_off_scheduled_workouts_user_id_training_program_id_date_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "training_program_id",
+            "date"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.photo_sessions": {
       "name": "photo_sessions",
       "schema": "",
@@ -2014,12 +2096,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "client_write_id": {
-          "name": "client_write_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2089,16 +2165,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "workout_sets_workout_log_id_client_write_id_unique": {
-          "name": "workout_sets_workout_log_id_client_write_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "workout_log_id",
-            "client_write_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

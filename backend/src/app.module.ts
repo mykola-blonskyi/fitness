@@ -9,6 +9,7 @@ import { AdminExercisesModule } from './admin/exercises/admin-exercises.module';
 import { AdminFoodItemsModule } from './admin/food-items/admin-food-items.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { CalendarModule } from './calendar/calendar.module';
 import { CalorieTargetsModule } from './calorie-targets/calorie-targets.module';
 import { DailyLogsModule } from './daily-logs/daily-logs.module';
 import { DbModule } from './db/db.module';
@@ -20,6 +21,7 @@ import { FoodItemsModule } from './food-items/food-items.module';
 import { FoodPreferencesModule } from './food-preferences/food-preferences.module';
 import { IdentityGuard } from './identity/identity.guard';
 import { PhotoSessionsModule } from './photo-sessions/photo-sessions.module';
+import { ScheduledWorkoutsModule } from './scheduled-workouts/scheduled-workouts.module';
 import { TrainingProgramsModule } from './training-programs/training-programs.module';
 import { UsersModule } from './users/users.module';
 import { WorkoutLogsModule } from './workout-logs/workout-logs.module';
@@ -46,6 +48,8 @@ import { WorkoutLogsModule } from './workout-logs/workout-logs.module';
     TrainingProgramsModule,
     WorkoutLogsModule,
     PhotoSessionsModule,
+    ScheduledWorkoutsModule,
+    CalendarModule,
     AdminExercisesModule,
     AdminFoodItemsModule,
     DemoModule,
