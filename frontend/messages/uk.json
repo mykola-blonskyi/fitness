@@ -941,6 +941,16 @@
           ]
         }
       ]
+    },
+    "credits": {
+      "title": "Джерела зображень",
+      "intro": "Фото в каталогах вправ і продуктів взято з відкритих джерел нижче. Ми показуємо їх зменшеними й обрізаними.",
+      "wikimedia": "Wikimedia Commons",
+      "wger": "Зображення вправ wger",
+      "wgerText": "Зображення вправ із <link>wger.de</link>, автори:",
+      "off": "Open Food Facts",
+      "offText": "Фото упакованих продуктів зробили учасники <link>Open Food Facts</link>, вони доступні за ліцензією Creative Commons Attribution-ShareAlike.",
+      "unknownAuthor": "автора не вказано"
     }
   },
   "Calendar": {
