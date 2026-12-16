@@ -30,8 +30,8 @@ export function createSyncedWrite<TPayload, TResult>(
   const getResultError = options?.getResultError;
 
   const replayHandler: SyncHandler<TPayload, TResult> = getResultError
-    ? async (payload) => {
-        const result = await action(payload);
+    ? async (payload, writeId) => {
+        const result = await action(payload, writeId);
         const error = getResultError(result);
         if (error) throw new PermanentWriteError(error);
         return result;
@@ -41,15 +41,16 @@ export function createSyncedWrite<TPayload, TResult>(
 
   return async (payload) => {
     const { enqueue } = useOfflineQueueStore.getState();
+    const writeId = crypto.randomUUID();
 
     // Known offline - skip the round-trip; it can only time out.
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      enqueue(type, payload);
+      enqueue(type, payload, writeId);
       return { status: 'queued' };
     }
 
     try {
-      const result = await action(payload);
+      const result = await action(payload, writeId);
       return { status: 'saved', result };
     } catch (err) {
       // Queueing an expired session would promise a flush that can never
@@ -57,7 +58,7 @@ export function createSyncedWrite<TPayload, TResult>(
       if (isSessionExpiredError(err)) return { status: 'sessionExpired' };
       // A rejection means a retry can still clear it (offline, a backend
       // that is down or redeploying); a refusal resolves with `{ error }`.
-      enqueue(type, payload);
+      enqueue(type, payload, writeId);
       return { status: 'queued' };
     }
   };

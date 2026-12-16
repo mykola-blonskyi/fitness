@@ -34,4 +34,9 @@ export class LogWorkoutSetDto implements WorkoutSetValuesInput {
   @IsInt()
   @Min(1)
   durationSeconds?: number;
+
+  // Sent again unchanged on an offline replay; see logSet.
+  @IsOptional()
+  @IsUUID()
+  clientWriteId?: string;
 }

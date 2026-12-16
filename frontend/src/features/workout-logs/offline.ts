@@ -21,7 +21,8 @@ export const syncedLogWorkoutSet = createSyncedWrite<
   LogWorkoutSetState
 >(
   WORKOUT_SET_SYNC_TYPE,
-  ({ workoutLogId, input }) => logWorkoutSet(workoutLogId, input),
+  ({ workoutLogId, input }, writeId) =>
+    logWorkoutSet(workoutLogId, input, writeId),
   {
     getResultError: (result) =>
       result.error ?? Object.values(result.fieldErrors ?? {})[0],

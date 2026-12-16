@@ -225,6 +225,13 @@
       "when": 1797192799956,
       "tag": "0031_slippery_rogue",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797432979365,
+      "tag": "0032_solid_grey_gargoyle",
+      "breakpoints": true
     }
   ]
 }

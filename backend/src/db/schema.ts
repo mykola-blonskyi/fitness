@@ -267,11 +267,17 @@ export const workoutSets = pgTable(
     weightUnit: weightUnitEnum('weight_unit'),
     reps: integer('reps'),
     durationSeconds: integer('duration_seconds'),
+    // Null on rows that predate it; nulls never collide in the unique below.
+    clientWriteId: uuid('client_write_id'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index().on(table.workoutLogId), index().on(table.exerciseId)],
+  (table) => [
+    index().on(table.workoutLogId),
+    index().on(table.exerciseId),
+    unique().on(table.workoutLogId, table.clientWriteId),
+  ],
 );
 
 export const oneOffScheduledWorkouts = pgTable(
